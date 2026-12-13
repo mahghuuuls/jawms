@@ -12,11 +12,18 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
+import java.util.function.BooleanSupplier;
+
 public final class ManaHudRenderer {
 
     private static final int BORDER_COLOR = 0xFFC0C0C0;
     private static final int BACKGROUND_COLOR = 0xA0000000;
     private static final int MANA_COLOR = 0xFF2F7BFF;
+    private final BooleanSupplier useNative;
+
+    public ManaHudRenderer(BooleanSupplier useNative) {
+        this.useNative = useNative;
+    }
 
     @SubscribeEvent(receiveCanceled = true)
     public void render(RenderGameOverlayEvent.Chat event) {
@@ -39,7 +46,7 @@ public final class ManaHudRenderer {
                         resolution.getScaledHeight()
                 )
         );
-        if (MinecraftForge.EVENT_BUS.post(hudEvent)) {
+        if (MinecraftForge.EVENT_BUS.post(hudEvent) || !useNative.getAsBoolean()) {
             return;
         }
 

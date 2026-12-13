@@ -6,6 +6,7 @@ import com.mahghuuuls.jawms.client.ClientGameplayRules;
 import com.mahghuuuls.jawms.client.ClientContinuousCastGuard;
 import com.mahghuuuls.jawms.client.ClientHudConfigManager;
 import com.mahghuuuls.jawms.client.ManaHudRenderer;
+import com.mahghuuuls.jawms.client.integration.jsb.ManaDisplay;
 import com.mahghuuuls.jawms.client.ManaItemTooltipHandler;
 import com.mahghuuuls.jawms.internal.casting.SpellCostService;
 import com.mahghuuuls.jawms.internal.casting.CastCostContextManager;
@@ -31,6 +32,13 @@ import electroblob.wizardry.constants.Element;
 import java.util.Map;
 
 public final class ClientProxy extends CommonProxy {
+    private final ManaDisplay display = new ManaDisplay();
+
+    @Override
+    public void postInit() {
+        display.install();
+    }
+
 
     @Override public boolean allowWandPacket(net.minecraft.network.NetworkManager manager, net.minecraft.network.INetHandler handler,
             net.minecraft.network.Packet<?> packet) { return com.mahghuuuls.jawms.client.ClientWandPublications.receive(handler, packet); }
@@ -74,7 +82,8 @@ public final class ClientProxy extends CommonProxy {
         ClientConfiguredFlaskViewBridge.installClientView(
                 ClientGameplayRules::getConfiguredFlaskSnapshot
         );
-        MinecraftForge.EVENT_BUS.register(new ManaHudRenderer());
+        MinecraftForge.EVENT_BUS.register(new ManaHudRenderer(display::useNative));
+        MinecraftForge.EVENT_BUS.register(display);
         MinecraftForge.EVENT_BUS.register(new ManaItemTooltipHandler());
         FMLCommonHandler.instance().bus().register(new ClientManaState());
         FMLCommonHandler.instance().bus().register(new ClientGameplayRules());

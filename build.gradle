@@ -140,7 +140,57 @@ repositories {
     }
 }
 
+// Provisional partner snapshot. Never put the API stub on a game classpath.
+def jsbDirectory = file(providers.gradleProperty('jawmsJsbDirectory').getOrElse('../../validation/jsb/d784130'))
+def jsbLeak = { String name, String content, Set clientMixins ->
+    def root = 'com/mahghuuuls/jawms/'
+    def client = root + 'client/'
+    def adapter = client + 'integration/jsb/'
+    def owner = name.replaceFirst(/(\$.*)?\.class$/, '')
+    def proxy = root + 'proxy/ClientProxy'
+    def physicalClient = name.startsWith(client) || owner == proxy || clientMixins.contains(owner)
+    name.contains('justsomebars') ||
+            (!name.startsWith(adapter) && content.contains('com/mahghuuuls/justsomebars/')) ||
+            (!physicalClient && [client, proxy, 'net/minecraft/client/', 'net/minecraftforge/client/',
+                    'net/minecraftforge/fml/client/'].any { content.contains(it) })
+}
+def verifyJsbBoundary = { archive ->
+    Set clientMixins = [] as Set
+    ['mixins.jawms.early.json', 'mixins.jawms.late.json'].each { path ->
+        def config = archive.getEntry(path)
+        if (config) {
+            def data = new groovy.json.JsonSlurper().parse(archive.getInputStream(config))
+            data.client.each { clientMixins.add(data.package.replace('.', '/') + '/' + it) }
+        }
+    }
+    def leaks = jsbLeak.rcurry(clientMixins)
+    if (!leaks('assets/justsomebars/icon.png', '') ||
+            !leaks('com/mahghuuuls/jawms/client/Test.class', 'com/mahghuuuls/justsomebars/api/v1/Hud') ||
+            !leaks('com/mahghuuuls/jawms/proxy/CommonProxy.class', 'com/mahghuuuls/jawms/proxy/ClientProxy') ||
+            !leaks('com/mahghuuuls/jawms/internal/mana/ManaBootstrap.class', 'net/minecraft/client/Minecraft') ||
+            !leaks('com/mahghuuuls/jawms/proxy/CommonProxy$1.class', 'com/mahghuuuls/jawms/client/integration/jsb/ManaDisplay')) {
+        throw new GradleException('JSB archive guard missed a forbidden example')
+    }
+    archive.entries().each { entry ->
+        def content = entry.name.endsWith('.class') ?
+                new String(archive.getInputStream(entry).bytes, 'ISO-8859-1') : ''
+        if (leaks(entry.name, content)) {
+            throw new GradleException("Optional JSB boundary violation: ${entry.name}")
+        }
+    }
+}
+def jsbInput = { String name, String digest ->
+    def input = new File(jsbDirectory, name)
+    if (!input.isFile() || java.security.MessageDigest.getInstance('SHA-256')
+            .digest(input.bytes).encodeHex().toString() != digest) {
+        throw new GradleException("Missing or incorrect JSB input ${input}. Set -PjawmsJsbDirectory to verified inputs.")
+    }
+    input
+}
+def jsbApi = jsbInput('justsomebars-1.0.0-api.jar', '7bd852fe619559689588c0834e5cde2b77a1d92c937cd0db04cd4fe4fce10a84')
 dependencies {
+    compileOnly files(jsbApi)
+    testImplementation files(jsbApi)
     if (propertyBool('use_modern_java_syntax')) {
         annotationProcessor 'com.github.bsideup.jabel:jabel-javac-plugin:1.0.0'
         // Workaround for https://github.com/bsideup/jabel/issues/174
@@ -686,6 +736,7 @@ tasks.register('verifyDeveloperToolsArtifact') {
                     'com/mahghuuuls/jawms/devtools/JawmsDeveloperToolsMod.class',
                     'com/mahghuuuls/jawms/devtools/JawmsDevCommand.class'
             ]
+            verifyJsbBoundary(toolArchive)
             def missingEntries = requiredEntries.findAll { toolArchive.getEntry(it) == null }
             if (!missingEntries.empty) {
                 throw new GradleException("Developer Tools jar is missing entries: ${missingEntries}")
@@ -1537,7 +1588,15 @@ tasks.register('verifyApiCompatibilityFixture') {
         def productionJar = tasks.named('reobfJar').get().archiveFile.get().asFile
         def archive = new java.util.zip.ZipFile(productionJar)
         try {
+            verifyJsbBoundary(archive)
+            def icon = archive.getEntry('assets/jawms/textures/gui/mana.png')
+            if (!icon || java.security.MessageDigest.getInstance('SHA-256')
+                    .digest(archive.getInputStream(icon).bytes).encodeHex().toString() !=
+                    'b1cce32e77a7affae1884639eefbff9c7bf5f8386a0b4ed56f69a0ca913f69f9') {
+                throw new GradleException('Missing or changed mana icon')
+            }
             def requiredEntries = [
+                    'com/mahghuuuls/jawms/client/integration/jsb/ManaDisplay.class',
                     'META-INF/MANIFEST.MF',
                     'mcmod.info',
                     'mixins.jawms.early.json',
@@ -1697,7 +1756,7 @@ tasks.register('verifyStableReleaseMetadata') {
     inputs.file 'README.md'
     inputs.file 'MOD-PAGE.md'
     doLast {
-        def expectedVersion = '1.5.0'
+        def expectedVersion = '1.6.0'
         if (propertyString('mod_version') != expectedVersion
                 || propertyString('developer_tools_version') != expectedVersion
                 || propertyString('release_type') != 'release') {
@@ -1763,6 +1822,20 @@ tasks.register('verifyMv02PilotEvidence', JavaExec) {
 
 def includeDeveloperToolsInRuns = providers.gradleProperty('jawmsIncludeDeveloperTools')
         .getOrElse('false').toBoolean()
+
+if (providers.gradleProperty('jawmsLegacyJsbTest').getOrElse('false').toBoolean()) {
+    tasks.named('test') {
+        systemProperty 'jawms.legacyJsb', jsbInput('legacy-api.jar',
+                '9aaaf89db5cd93fe98194d3e38da7efabdcac9d663d56b5c0f97bb5f94d89dd4').absolutePath
+    }
+}
+tasks.named('runClient').configure {
+    if (providers.gradleProperty('jawmsJsbClient').getOrElse('false').toBoolean()) {
+        classpath += files(jsbInput('justsomebars-1.0.0-dev.jar',
+                'aebe49dc497497fe847487d92f999a582e96868310beaed65b182da16c76adfa'))
+    }
+    systemProperty 'jawms.debugHud', providers.gradleProperty('jawmsDebugHud').getOrElse('false')
+}
 
 ['runClient', 'runServer'].each { runTaskName ->
     tasks.named(runTaskName).configure {

@@ -12,6 +12,8 @@ import electroblob.wizardry.constants.Element;
 import java.util.Map;
 
 public class CommonProxy {
+    public void postInit() {}
+
 
     public boolean allowWandPacket(net.minecraft.network.NetworkManager manager, net.minecraft.network.INetHandler handler,
             net.minecraft.network.Packet<?> packet) { return true; }
