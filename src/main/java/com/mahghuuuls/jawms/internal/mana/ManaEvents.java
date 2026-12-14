@@ -52,6 +52,13 @@ public final class ManaEvents {
     }
 
     @SubscribeEvent
+    public void flushCastingDiagnostics(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            com.mahghuuuls.jawms.internal.casting.CastingDiagnostics.flushRefusals();
+        }
+    }
+
+    @SubscribeEvent
     public void playerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.player.world.isRemote) {
             return;

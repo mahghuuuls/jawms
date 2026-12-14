@@ -178,6 +178,7 @@ public final class WizardryWandBridge {
         );
         int available = ManaService.getAvailableMana(caster);
         if (!plan.isAffordable()) {
+            WandDecision.payment(caster, spell, hand, plan);
             if (spell.isContinuous) {
                 ManaService.exhaustContinuousCastMana(
                         caster,
@@ -207,10 +208,12 @@ public final class WizardryWandBridge {
         }
         ManaState originalState = ManaService.requireState(caster);
         int cost = costForAttempt(caster, hand, spell, modifiers, castingTick);
-        CastPaymentReservation reservation = CastPaymentService.reserve(caster,
+        CastPaymentService.Decision decision = CastPaymentService.tryReserve(caster,
                 caster.isCreative() ? 0 : cost,
                 caster.isCreative() ? DemonicSealPolicy.inactive() : paymentPolicy(caster, hand),
                 spell.isContinuous, hand, spell.getRegistryName());
+        CastPaymentReservation reservation = decision.reservation;
+        WandDecision.payment(caster, spell, hand, reservation == null ? decision.plan : null);
         if (reservation == null) {
             if (spell.isContinuous && ParticipantUseService.syntheticCast()) return false;
             if (spell.isContinuous && ParticipantUseService.interrupt(caster)) return false;
@@ -320,7 +323,7 @@ public final class WizardryWandBridge {
             );
             return successful;
         }
-        CastPaymentReservation reservation = CastPaymentService.reserve(
+        CastPaymentService.Decision decision = CastPaymentService.tryReserve(
                 caster,
                 cost,
                 paymentPolicy(caster, hand),
@@ -328,6 +331,8 @@ public final class WizardryWandBridge {
                 hand,
                 spell.getRegistryName()
         );
+        CastPaymentReservation reservation = decision.reservation;
+        WandDecision.payment(caster, spell, hand, reservation == null ? decision.plan : null);
         if (reservation == null) {
             CastPaymentPlan plan = CastPaymentService.preview(
                     caster,
@@ -700,6 +705,10 @@ public final class WizardryWandBridge {
         if (attempts.isEmpty()) {
             ATTEMPTS.remove();
         }
+    }
+
+    static void refused(EntityPlayer player, EnumHand hand, Spell spell, WandDecision.Reason reason) {
+        if (CastingDiagnostics.isEnabled()) CastingDiagnostics.refusal(player, hand, spell.getRegistryName(), reason);
     }
 
     private static void notifyInsufficient(

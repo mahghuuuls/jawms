@@ -5,6 +5,11 @@ import com.mahghuuuls.jawms.api.CastAttemptContext;
 import com.mahghuuuls.jawms.api.CastAttemptOutcome;
 import com.mahghuuuls.jawms.api.CastParticipantOutcome;
 import electroblob.wizardry.spell.Spell;
+import electroblob.wizardry.constants.Tier;
+import electroblob.wizardry.item.ItemWand;
+import electroblob.wizardry.util.WandHelper;
+import com.mahghuuuls.jawms.internal.integration.wizardry.payment.CastPaymentPlan;
+import com.mahghuuuls.jawms.internal.integration.wizardry.payment.DemonicSealPolicy;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
@@ -168,6 +173,168 @@ class CastingDiagnosticsTest {
         summary.emit(ParticipantUseMessages.CloseCause.INVALIDATED);
         assertEquals(18, lines.size());
         assertTrue(lines.get(17).contains("attempt=test/attempt, participant=test:invalid, status=INVALIDATED, amount=unknown"));
+    }
+
+    private static ItemStack wandStack() throws Exception {
+        ItemWand wand = mock(ItemWand.class);
+        wand.tier = Tier.MASTER;
+        // Forge resolves stack items through the registry delegate, even in a unit test.
+        @SuppressWarnings("unchecked")
+        net.minecraftforge.registries.IRegistryDelegate<net.minecraft.item.Item> delegate =
+                mock(net.minecraftforge.registries.IRegistryDelegate.class);
+        when(delegate.get()).thenReturn(wand);
+        java.lang.reflect.Field field = net.minecraftforge.registries.IForgeRegistryEntry.Impl.class.getField("delegate");
+        field.setAccessible(true);
+        field.set(wand, delegate);
+        return new ItemStack(wand);
+    }
+
+    @Test void refusalSummaryBoundsDistinctKeysWithoutDroppingTheOverflowCount() {
+        EntityPlayerMP player = mock(EntityPlayerMP.class);
+        when(player.getUniqueID()).thenReturn(UUID.randomUUID());
+        enableDetail();
+        for (int i = 0; i < 35; i++) {
+            CastingDiagnostics.refusal(player, EnumHand.MAIN_HAND,
+                    new ResourceLocation("fixture", "spell_" + i),
+                    i == 34 ? WandDecision.Reason.SEAL : WandDecision.Reason.MANA);
+        }
+        CastingDiagnostics.flushRefusals();
+        assertEquals(34, lines.size());
+        assertTrue(lines.stream().anyMatch(line -> line.endsWith("reason=MANA, otherCount=2")));
+        assertTrue(lines.stream().anyMatch(line -> line.endsWith("reason=SEAL, otherCount=1")));
+    }
+
+    @Test void realPrecheckExcludesTierAndBlockedRetry() throws Exception {
+        ContinuousParticipationBridgeTest.Fixture f = new ContinuousParticipationBridgeTest.Fixture(20, false);
+        try {
+            ItemStack stack = wandStack();
+            ItemWand wand = (ItemWand) stack.getItem();
+            wand.tier = Tier.NOVICE;
+            java.lang.reflect.Field field = Spell.class.getDeclaredField("properties");
+            field.setAccessible(true);
+            Object properties = field.get(f.spell);
+            field = properties.getClass().getDeclaredField("tier");
+            field.setAccessible(true);
+            field.set(properties, Tier.MASTER);
+            EnumHand hand = EnumHand.MAIN_HAND;
+            when(f.player.getHeldItem(hand)).thenReturn(stack);
+            new com.mahghuuuls.jawms.internal.mana.ManaService().setCurrentMana(
+                    f.player, 0, new ResourceLocation("fixture", "empty"));
+            enableDetail();
+            for (int i = 0; i < 2; i++) {
+                assertFalse(WandDecision.physical(f.player, stack, f.spell, hand, true, () ->
+                        WandDecision.invoke(f.player, stack, f.spell, hand, true, () ->
+                                WizardryWandBridge.getAvailableManaForPrecheck(700, f.spell, f.player, hand,
+                                        0, new electroblob.wizardry.util.SpellModifiers()) > 0)));
+                wand.tier = Tier.MASTER;
+                f.state.blockContinuousCastRetry(hand, f.spell.getRegistryName());
+            }
+            CastingDiagnostics.flushRefusals();
+            assertTrue(lines.stream().anyMatch(line -> line.endsWith("reason=TIER, count=1")));
+            assertTrue(lines.stream().anyMatch(line -> line.endsWith("reason=NO_LOCAL_SHORTAGE, count=1")));
+            assertFalse(lines.stream().anyMatch(line -> line.contains("reason=MANA")));
+        } finally { f.clear(); }
+    }
+
+    @Test void rejectedDirectReservationIsCountedWithoutAnEffect() throws Exception {
+        ContinuousParticipationBridgeTest.Fixture f = new ContinuousParticipationBridgeTest.Fixture(20, false);
+        int depth = WizardryWandBridge.captureAttemptDepth();
+        try {
+            java.lang.reflect.Field continuous = Spell.class.getField("isContinuous");
+            continuous.setAccessible(true);
+            continuous.setBoolean(f.spell, false);
+            ItemStack stack = wandStack();
+            EnumHand hand = EnumHand.MAIN_HAND;
+            when(f.player.getHeldItem(hand)).thenReturn(stack);
+            new com.mahghuuuls.jawms.internal.mana.ManaService().setCurrentMana(
+                    f.player, 0, new ResourceLocation("fixture", "empty"));
+            enableDetail();
+            assertFalse(WandDecision.physical(f.player, stack, f.spell, hand, false, () ->
+                    WandDecision.invoke(f.player, stack, f.spell, hand, false, () ->
+                            WizardryWandBridge.castWithReservation(stack, f.spell, f.world, f.player, hand,
+                                    0, new electroblob.wizardry.util.SpellModifiers()))));
+            CastingDiagnostics.flushRefusals();
+            assertEquals(1, lines.stream().filter(line -> line.endsWith("reason=MANA, count=1")).count());
+            verify(f.spell, never()).cast(any(), eq(f.player), eq(hand), anyInt(), any());
+        } finally {
+            WizardryWandBridge.cleanupToDepth(f.player, depth);
+            f.clear();
+        }
+    }
+
+    @Test void onlyFinalPhysicalRefusalsCountAcrossHandsAndNestedInquiries() throws Exception {
+        ContinuousParticipationBridgeTest.Fixture f = new ContinuousParticipationBridgeTest.Fixture(20, false);
+        try {
+            ItemStack stack = wandStack();
+            DemonicSealPolicy seal = new DemonicSealPolicy(true, 1, 4, 2, false);
+            CastPaymentPlan shortage = CastPaymentPlan.calculate(20, 0, 0, 0, seal, true);
+            CastPaymentPlan hunger = CastPaymentPlan.calculate(20, 0, 0, 0, seal, false);
+            CastPaymentPlan race = CastPaymentPlan.calculate(20, 20, 0, 0, seal, false);
+            for (EnumHand hand : EnumHand.values()) {
+                when(f.player.getHeldItem(hand)).thenReturn(stack);
+                java.util.function.BooleanSupplier attempt = () -> WandDecision.physical(f.player, stack, f.spell,
+                        hand, true, () -> WandDecision.invoke(f.player, stack, f.spell, hand, true, () -> {
+                            WandDecision.payment(f.player, f.spell, hand, shortage);
+                            WandDecision.payment(f.player, f.spell, hand, shortage);
+                            return false;
+                        }));
+                attempt.getAsBoolean();
+                CastingDiagnostics.flushRefusals();
+                assertTrue(lines.isEmpty());
+                enableDetail();
+                assertTrue(WandDecision.physical(f.player, stack, f.spell, hand, false, () ->
+                        WandDecision.invoke(f.player, stack, f.spell, hand, false, () -> {
+                            assertFalse(attempt.getAsBoolean());
+                            return true;
+                        })));
+                attempt.getAsBoolean();
+                attempt.getAsBoolean();
+                WandHelper.setCooldowns(stack, new int[]{2});
+                attempt.getAsBoolean();
+                WandHelper.setCooldowns(stack, new int[]{0});
+                for (CastPaymentPlan fallback : new CastPaymentPlan[]{hunger, race, null}) {
+                    WandDecision.physical(f.player, stack, f.spell, hand, false, () ->
+                            WandDecision.invoke(f.player, stack, f.spell, hand, false, () -> {
+                                WandDecision.payment(f.player, f.spell, hand, shortage);
+                                WandDecision.payment(f.player, f.spell, hand, fallback);
+                                return fallback == null;
+                            }));
+                }
+                WandDecision.physical(f.player, stack, f.spell, hand, true, () ->
+                        WandDecision.invoke(f.player, stack, f.spell, hand, true, () -> {
+                            attemptInquiry(f, stack, hand, shortage);
+                            return false;
+                        }));
+                assertThrows(IllegalStateException.class, () -> WandDecision.physical(f.player, stack, f.spell,
+                        hand, true, () -> { throw new IllegalStateException(); }));
+                assertThrows(IllegalStateException.class, () -> WandDecision.physical(f.player, stack, f.spell,
+                        hand, true, () -> WandDecision.invoke(f.player, stack, f.spell, hand, true, () -> {
+                            WandDecision.payment(f.player, f.spell, hand, shortage);
+                            throw new IllegalStateException();
+                        })));
+                assertFalse(attempt.getAsBoolean());
+                attemptInquiry(f, stack, hand, shortage);
+                CastingDiagnostics.flushRefusals();
+                CastingDiagnostics.flushRefusals();
+                assertEquals(5, lines.size(), lines.toString());
+                assertTrue(lines.get(0).contains("hand=" + hand));
+                assertTrue(lines.get(0).endsWith("reason=MANA, count=3"));
+                assertTrue(lines.get(1).endsWith("reason=COOLDOWN, count=1"));
+                assertTrue(lines.get(2).endsWith("reason=SEAL, count=1"));
+                assertTrue(lines.get(3).endsWith("reason=RACE, count=1"));
+                assertTrue(lines.get(4).endsWith("reason=NO_LOCAL_SHORTAGE, count=1"));
+                CastingDiagnostics.setDevelopmentEnabled(false);
+                lines.clear();
+            }
+        } finally { f.clear(); }
+    }
+
+    private static void attemptInquiry(ContinuousParticipationBridgeTest.Fixture f, ItemStack stack,
+            EnumHand hand, CastPaymentPlan plan) {
+        WandDecision.invoke(f.player, stack, f.spell, hand, true, () -> {
+            WandDecision.payment(f.player, f.spell, hand, plan);
+            return false;
+        });
     }
 
     private void enableDetail() {

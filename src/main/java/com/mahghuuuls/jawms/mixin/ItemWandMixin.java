@@ -9,6 +9,7 @@ import com.mahghuuuls.jawms.internal.casting.ParticipantUseService;
 import com.mahghuuuls.jawms.internal.casting.CastCostRegistry;
 import com.mahghuuuls.jawms.internal.casting.FinishContinuation;
 import com.mahghuuuls.jawms.internal.casting.WizardryWandBridge;
+import com.mahghuuuls.jawms.internal.casting.WandDecision;
 import electroblob.wizardry.item.ItemWand;
 import electroblob.wizardry.spell.Spell;
 import electroblob.wizardry.util.SpellModifiers;
@@ -367,6 +368,49 @@ public abstract class ItemWandMixin {
         WizardryWandBridge.commitZeroCostIfPending(caster, spell);
     }
 
+    @WrapOperation(method = RIGHT_CLICK, at = @At(value = "INVOKE",
+            target = "Lelectroblob/wizardry/item/ItemWand;" + CAN_CAST, remap = false),
+            require = 1, expect = 1, remap = true)
+    private boolean jawms$physicalCheck(ItemWand wand, ItemStack stack, Spell spell, EntityPlayer player,
+            EnumHand hand, int tick, SpellModifiers modifiers, Operation<Boolean> original) {
+        return WandDecision.physical(player, stack, spell, hand, true,
+                () -> original.call(wand, stack, spell, player, hand, tick, modifiers));
+    }
+
+    @WrapOperation(method = USING_TICK, at = @At(value = "INVOKE",
+            target = "Lelectroblob/wizardry/item/ItemWand;" + CAN_CAST, remap = false),
+            require = 1, expect = 1, remap = false)
+    private boolean jawms$tickCheck(ItemWand wand, ItemStack stack, Spell spell, EntityPlayer player,
+            EnumHand hand, int tick, SpellModifiers modifiers, Operation<Boolean> original) {
+        return WandDecision.physical(player, stack, spell, hand, true,
+                () -> original.call(wand, stack, spell, player, hand, tick, modifiers));
+    }
+
+    @WrapOperation(method = RIGHT_CLICK, at = @At(value = "INVOKE",
+            target = "Lelectroblob/wizardry/item/ItemWand;" + CAST, remap = false),
+            require = 1, expect = 1, remap = true)
+    private boolean jawms$physicalEffect(ItemWand wand, ItemStack stack, Spell spell, EntityPlayer player,
+            EnumHand hand, int tick, SpellModifiers modifiers, Operation<Boolean> original) {
+        return WandDecision.physical(player, stack, spell, hand, false,
+                () -> original.call(wand, stack, spell, player, hand, tick, modifiers));
+    }
+
+    @WrapOperation(method = USING_TICK, at = @At(value = "INVOKE",
+            target = "Lelectroblob/wizardry/item/ItemWand;" + CAST, remap = false),
+            require = 2, expect = 2, remap = false)
+    private boolean jawms$tickEffect(ItemWand wand, ItemStack stack, Spell spell, EntityPlayer player,
+            EnumHand hand, int tick, SpellModifiers modifiers, Operation<Boolean> original) {
+        return WandDecision.physical(player, stack, spell, hand, false,
+                () -> original.call(wand, stack, spell, player, hand, tick, modifiers));
+    }
+
+    @WrapMethod(method = CAN_CAST, require = 1, expect = 1, remap = false)
+    private boolean jawms$observeCheck(ItemStack stack, Spell spell, EntityPlayer player,
+            EnumHand hand, int tick, SpellModifiers modifiers, Operation<Boolean> original) {
+        return WandDecision.invoke(player, stack, spell, hand, true,
+                () -> original.call(stack, spell, player, hand, tick, modifiers));
+    }
+
     @WrapMethod(method = CAST, require = 1, expect = 1, remap = false)
     private boolean jawms$cleanupReservation(
             ItemStack stack,
@@ -384,7 +428,12 @@ public abstract class ItemWandMixin {
         Throwable primary = null;
         try {
             if (scope != null && !ParticipantUseService.supportedDepth()) return false;
-            return original.call(stack, spell, caster, hand, castingTick, modifiers);
+            WandDecision previous = WandDecision.enter(caster, stack, spell, hand, false);
+            try {
+                return original.call(stack, spell, caster, hand, castingTick, modifiers);
+            } finally {
+                WandDecision.leave(previous);
+            }
         } catch (RuntimeException | Error fault) {
             primary = fault;
             throw fault;

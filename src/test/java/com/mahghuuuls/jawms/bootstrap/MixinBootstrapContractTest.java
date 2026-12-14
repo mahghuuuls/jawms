@@ -194,6 +194,26 @@ class MixinBootstrapContractTest {
     }
 
     @Test
+    void wizardryChecksBeforeInstantOrContinuousAndHasDirectChargedCompletion() throws Exception {
+        ClassNode wand = bytecode("electroblob/wizardry/item/ItemWand");
+        List<String> calls = new java.util.ArrayList<>();
+        for (String origin : Arrays.asList("onItemRightClick", "onUsingTick")) {
+            for (MethodNode method : wand.methods) {
+                if (!origin.equals(method.name)) continue;
+                for (AbstractInsnNode instruction : method.instructions.toArray()) {
+                    if (!(instruction instanceof MethodInsnNode)) continue;
+                    MethodInsnNode call = (MethodInsnNode) instruction;
+                    if (wand.name.equals(call.owner) && ("canCast".equals(call.name) || "cast".equals(call.name))) {
+                        calls.add(origin + ":" + call.name);
+                    }
+                }
+            }
+        }
+        assertEquals(Arrays.asList("onItemRightClick:canCast", "onItemRightClick:cast",
+                "onUsingTick:canCast", "onUsingTick:cast", "onUsingTick:cast"), calls);
+    }
+
+    @Test
     void bothManaHandlersFenceTheTaskBeforeScheduling() throws Exception {
         for (String message : Arrays.asList("ManaStateMessage", "ManaReadinessMessage")) {
             ClassNode type = bytecode("com/mahghuuuls/jawms/internal/mana/" + message + "$Handler");

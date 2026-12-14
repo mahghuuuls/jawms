@@ -37,7 +37,23 @@ public final class CastPaymentService {
         return plan;
     }
 
-    public static synchronized CastPaymentReservation reserve(
+    public static CastPaymentReservation reserve(EntityPlayer player, int cost, DemonicSealPolicy policy,
+            boolean continuous, EnumHand hand, ResourceLocation spellId) {
+        return tryReserve(player, cost, policy, continuous, hand, spellId).reservation;
+    }
+
+    /** A null reservation with an affordable plan is a race, not a price refusal. */
+    public static final class Decision {
+        public final CastPaymentPlan plan;
+        public final CastPaymentReservation reservation;
+
+        private Decision(CastPaymentPlan plan, CastPaymentReservation reservation) {
+            this.plan = plan;
+            this.reservation = reservation;
+        }
+    }
+
+    public static synchronized Decision tryReserve(
             EntityPlayer player,
             int cost,
             DemonicSealPolicy policy,
@@ -51,12 +67,12 @@ public final class CastPaymentService {
         );
         if (!plan.isAffordable()) {
             record(player, policy, plan, hand, spellId, "reservation_rejected");
-            return null;
+            return new Decision(plan, null);
         }
         ManaReservation mana = ManaService.reserveMana(player, plan.getMana());
         if (mana == null) {
             record(player, policy, plan, hand, spellId, "reservation_race_rejected");
-            return null;
+            return new Decision(plan, null);
         }
         if (plan.getHunger() > 0) {
             RESERVED_HUNGER.put(player, new HungerClaim(mana,
@@ -66,7 +82,7 @@ public final class CastPaymentService {
                 mana, plan, policy, hand, spellId, continuous
         );
         record(player, policy, plan, hand, spellId, "reserved");
-        return reservation;
+        return new Decision(plan, reservation);
     }
 
     public static synchronized void commit(

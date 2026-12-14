@@ -18,18 +18,40 @@ public final class CastingDiagnostics {
     private static volatile boolean enabled = Boolean.getBoolean("jawms.debugCasting");
     private static final Map<String, FaultWindow> FAULT_WINDOWS = new LinkedHashMap<>();
     private static FaultWindow overflow;
+    private static final Map<String, Long> REFUSALS = new LinkedHashMap<>();
+    private static final Map<WandDecision.Reason, Long> OTHER_REFUSALS =
+            new java.util.EnumMap<>(WandDecision.Reason.class);
+
+    static void refusal(EntityPlayer player, EnumHand hand, ResourceLocation spell, WandDecision.Reason reason) {
+        if (!enabled) return;
+        String key = "player=" + player.getUniqueID() + ", hand=" + hand + ", spell=" + spell + ", reason=" + reason;
+        if (REFUSALS.size() < 32 || REFUSALS.containsKey(key)) REFUSALS.merge(key, 1L, Long::sum);
+        else OTHER_REFUSALS.merge(reason, 1L, Long::sum);
+    }
+
+    public static void flushRefusals() {
+        if (REFUSALS.isEmpty()) return;
+        REFUSALS.forEach((key, count) -> JustAnotherWizardryManaSystemMod.LOGGER.info(
+                "JAWMS wand refusal: {}, count={}", key, count));
+        OTHER_REFUSALS.forEach((reason, count) -> JustAnotherWizardryManaSystemMod.LOGGER.info(
+                "JAWMS wand refusal: reason={}, otherCount={}", reason, count));
+        REFUSALS.clear();
+        OTHER_REFUSALS.clear();
+    }
 
     private CastingDiagnostics() {}
 
     public static boolean isEnabled() { return enabled; }
 
     public static void setDevelopmentEnabled(boolean value) {
+        flushRefusals();
         enabled = value;
         JustAnotherWizardryManaSystemMod.LOGGER.info(
                 "JAWMS casting diagnostics {}.", value ? "enabled" : "disabled");
     }
 
     static synchronized void clear() {
+        flushRefusals();
         long suppressed = overflow == null ? 0 : overflow.suppressed;
         for (FaultWindow window : FAULT_WINDOWS.values()) suppressed += window.suppressed;
         if (suppressed > 0) {

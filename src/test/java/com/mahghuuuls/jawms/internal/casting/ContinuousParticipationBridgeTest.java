@@ -275,7 +275,7 @@ class ContinuousParticipationBridgeTest {
             registry.register(new ResourceLocation("fixture", "bridge"), participant); registry.freeze(); body.run();
         } finally { map.clear(); map.putAll(before); frozen.setBoolean(registry, wasFrozen); }
     }
-    private static final class Fixture {
+    static final class Fixture {
         final EntityPlayerMP player = mock(EntityPlayerMP.class);
         final WorldServer world = mock(WorldServer.class);
         final ManaState state = new ManaState();
