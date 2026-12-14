@@ -103,6 +103,8 @@ public final class ManaEvents {
 
     @SubscribeEvent
     public void playerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.player instanceof net.minecraft.entity.player.EntityPlayerMP)
+            ShortageChannel.logout((net.minecraft.entity.player.EntityPlayerMP) event.player);
         ParticipantUseService.remove(event.player);
         ManaService.clearTransientLifecycleState(event.player);
         ManaProviderRegistry.instance().remove(event.player);

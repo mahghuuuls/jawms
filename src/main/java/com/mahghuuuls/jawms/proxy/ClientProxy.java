@@ -34,6 +34,8 @@ import java.util.Map;
 
 public final class ClientProxy extends CommonProxy {
     private final ManaDisplay display = new ManaDisplay();
+    private final com.mahghuuuls.jawms.client.ClientShortages shortages =
+            new com.mahghuuuls.jawms.client.ClientShortages(display);
 
     @Override
     public void postInit() {
@@ -85,12 +87,18 @@ public final class ClientProxy extends CommonProxy {
         );
         MinecraftForge.EVENT_BUS.register(new ManaHudRenderer(display::useNative));
         MinecraftForge.EVENT_BUS.register(display);
+        MinecraftForge.EVENT_BUS.register(shortages);
         MinecraftForge.EVENT_BUS.register(new ManaItemTooltipHandler());
         FMLCommonHandler.instance().bus().register(new ClientManaState());
         FMLCommonHandler.instance().bus().register(new ClientGameplayRules());
         FMLCommonHandler.instance().bus().register(new ClientContinuousCastGuard());
         FMLCommonHandler.instance().bus().register(new com.mahghuuuls.jawms.client.ClientParticipantUseGuard());
         FMLCommonHandler.instance().bus().register(new ClientHudConfigManager());
+    }
+
+    @Override
+    public Runnable guardShortage(Object handler, net.minecraftforge.fml.common.network.simpleimpl.IMessage message) {
+        return shortages.receive(handler, message);
     }
 
     @Override

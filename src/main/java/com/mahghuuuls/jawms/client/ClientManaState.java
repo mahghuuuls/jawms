@@ -39,6 +39,22 @@ public final class ClientManaState {
         return managedSequence == 0;
     }
 
+    /** Late opt-in can republish the already installed revision. Never bind a different reading. */
+    public static boolean publish(com.mahghuuuls.jawms.internal.mana.ShortageMessages.Publication frame,
+            Object handler, Object active) {
+        if (handler == null || handler != active) return false;
+        if (frame.ordinary() != null) {
+            if (!acceptsLegacy(handler, active)) return false;
+            frame.ordinary().deliver();
+            return available && revision == frame.ordinary().getRevision();
+        }
+        ManaReadinessMessage message = frame.managed();
+        if (message.getSequence() <= managedSequence && handler == viewConnection) return false;
+        acceptManaged(message, handler, active);
+        return available && !managedHeld && message.getGeneration().equals(managedGeneration)
+                && revision == message.readyRevision();
+    }
+
     public static void acceptManaged(ManaReadinessMessage message,
             Object handler, Object activeConnection) {
         if (handler == null || handler != activeConnection) return;

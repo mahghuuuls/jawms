@@ -29,7 +29,28 @@ public final class CastingDiagnostics {
         else OTHER_REFUSALS.merge(reason, 1L, Long::sum);
     }
 
+    private static final Map<UUID, Long> DISPATCHES = new LinkedHashMap<>();
+    private static long otherDispatches;
+
+    public static void dispatched(EntityPlayer player, long context, long sequence) {
+        if (!enabled) return;
+        UUID id = player.getUniqueID();
+        if (DISPATCHES.size() >= 32 && !DISPATCHES.containsKey(id)) {
+            otherDispatches++;
+            return;
+        }
+        if (DISPATCHES.merge(id, 1L, Long::sum) == 1L)
+            JustAnotherWizardryManaSystemMod.LOGGER.info(
+                    "JAWMS dispatch: player={}, context={}, firstSequence={}", id, context, sequence);
+    }
+
     public static void flushRefusals() {
+        DISPATCHES.forEach((id, count) -> JustAnotherWizardryManaSystemMod.LOGGER.info(
+                "JAWMS dispatched: player={}, count={}", id, count));
+        if (otherDispatches > 0) JustAnotherWizardryManaSystemMod.LOGGER.info(
+                "JAWMS dispatched: otherCount={}", otherDispatches);
+        DISPATCHES.clear();
+        otherDispatches = 0;
         if (REFUSALS.isEmpty()) return;
         REFUSALS.forEach((key, count) -> JustAnotherWizardryManaSystemMod.LOGGER.info(
                 "JAWMS wand refusal: {}, count={}", key, count));

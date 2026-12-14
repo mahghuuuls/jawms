@@ -16,12 +16,16 @@ import org.apache.logging.log4j.Logger;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.function.LongPredicate;
 
 /** One installation per physical client, independent of world and player lifetime. */
 public final class ManaDisplay {
     private static final Logger LOG = LogManager.getLogger("jawms.manaDisplay");
     private final boolean debug = Boolean.getBoolean("jawms.debugHud");
     private Supplier<String> ownership;
+    private Supplier<LongPredicate> feedback;
+    private boolean feedbackFailed;
+    private boolean missingHandle;
     private Runnable release;
     private boolean attempted;
     private boolean failed;
@@ -50,6 +54,37 @@ public final class ManaDisplay {
         } catch (RuntimeException | LinkageError failure) {
             disable(failure);
         }
+    }
+
+    /** Bind only on the client thread, while a synchronized local profile is present. */
+    public LongPredicate bindShortages() {
+        if (failed || feedbackFailed || feedback == null) return null;
+        try {
+            LongPredicate bound = feedback.get();
+            if (bound == null) {
+                if (debug && !missingHandle) LOG.info("Mana feedback unavailable for this session");
+                missingHandle = true;
+                return null;
+            }
+            missingHandle = false;
+            return sequence -> {
+                if (failed || feedbackFailed) return false;
+                try {
+                    return bound.test(sequence);
+                } catch (RuntimeException | LinkageError failure) {
+                    disableFeedback(failure);
+                    return false;
+                }
+            };
+        } catch (RuntimeException | LinkageError failure) {
+            disableFeedback(failure);
+            return null;
+        }
+    }
+
+    private void disableFeedback(Throwable failure) {
+        feedbackFailed = true;
+        LOG.warn("JSB mana feedback disabled: {}", failure.toString());
     }
 
     public boolean useNative() {
@@ -100,6 +135,14 @@ public final class ManaDisplay {
         }
     }
 
+    // Keep all references to the optional extension out of the display-only v1 class.
+    private static final class Signals {
+        static LongPredicate bind(Registration registration) {
+            com.mahghuuuls.justsomebars.api.v1.Feedback handle = registration.feedback();
+            return handle == com.mahghuuuls.justsomebars.api.v1.Feedback.NONE ? null : handle::confirmedShortage;
+        }
+    }
+
     private static final class V1 {
         private static final String ICON = "jawms:textures/gui/mana.png";
 
@@ -111,6 +154,7 @@ public final class ManaDisplay {
                 return;
             }
             display.release = handle::release;
+            display.feedback = () -> Signals.bind(handle);
             if (!display.failed) display.ownership = () -> {
                 Registration.Display choice = Objects.requireNonNull(handle.display());
                 if (choice != Registration.Display.ORIGINAL && choice != Registration.Display.BARS

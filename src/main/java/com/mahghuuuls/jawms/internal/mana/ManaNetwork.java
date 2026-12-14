@@ -25,6 +25,7 @@ public final class ManaNetwork {
     }
 
     public static void register() {
+        ShortageChannel.register();
         CHANNEL.registerMessage(ParticipantUseMessages.CapabilityHandler.class, ParticipantUseMessages.Capability.class, 4, Side.CLIENT);
         CHANNEL.registerMessage(ParticipantUseMessages.IntentHandler.class, ParticipantUseMessages.Intent.class, 5, Side.SERVER);
         CHANNEL.registerMessage(ParticipantUseMessages.ReleaseHandler.class, ParticipantUseMessages.Release.class, 6, Side.SERVER);
@@ -62,9 +63,10 @@ public final class ManaNetwork {
         if (readiness != null) {
             if (!recipient.connection.getNetworkManager().isChannelOpen()) return;
             long sequence = MANAGED_SEQUENCES.merge(recipient.connection, 1L, Math::addExact);
-            CHANNEL.sendTo(new ManaReadinessMessage(sequence, readiness.identity, readiness.phase(), payload), recipient);
+            ManaReadinessMessage message = new ManaReadinessMessage(sequence, readiness.identity, readiness.phase(), payload);
+            if (!ShortageChannel.publish(recipient, state, message)) CHANNEL.sendTo(message, recipient);
         } else if (!MANAGED_SEQUENCES.containsKey(recipient.connection)) {
-            CHANNEL.sendTo(payload, recipient);
+            if (!ShortageChannel.publish(recipient, state, payload)) CHANNEL.sendTo(payload, recipient);
         }
     }
 
@@ -103,6 +105,7 @@ public final class ManaNetwork {
     }
 
     public static void synchronizeLifecycle(EntityPlayer player, String reason) {
+        if (player instanceof EntityPlayerMP) ShortageChannel.retire((EntityPlayerMP) player);
         ManaState state = ManaService.requireState(player);
         if (state.profileHeld()) {
             synchronize(player, state);
@@ -119,5 +122,9 @@ public final class ManaNetwork {
                 state.getEffectiveRegeneration(),
                 state.getRevision()
         );
+    }
+
+    public static void confirmedShortage(EntityPlayer player) {
+        if (player instanceof EntityPlayerMP) ShortageChannel.refused((EntityPlayerMP) player);
     }
 }

@@ -135,7 +135,7 @@ public final class ManaStateMessage implements IMessage {
         return effectiveRegeneration;
     }
 
-    long getRevision() {
+    public long getRevision() {
         return revision;
     }
 

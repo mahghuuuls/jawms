@@ -43,6 +43,10 @@ public final class ManaReadinessMessage implements IMessage {
         if (payload != null) payload.deliver();
     }
 
+    public long readyRevision() {
+        return payload == null ? -1 : payload.getRevision();
+    }
+
     @Override
     public void fromBytes(ByteBuf buffer) {
         sequence = buffer.readLong();
@@ -74,10 +78,14 @@ public final class ManaReadinessMessage implements IMessage {
         if (payload != null) payload.toBytes(buffer);
     }
 
+    boolean isValid() {
+        return sequence > 0 && (payload == null || payload.isValid());
+    }
+
     public static final class Handler implements IMessageHandler<ManaReadinessMessage, IMessage> {
         @Override
         public IMessage onMessage(ManaReadinessMessage message, MessageContext context) {
-            if (message.sequence > 0 && (message.payload == null || message.payload.isValid())) {
+            if (message.isValid()) {
                 FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(
                         JustAnotherWizardryManaSystemMod.proxy.guardManaDelivery(context.netHandler,
                                 () -> JustAnotherWizardryManaSystemMod.proxy

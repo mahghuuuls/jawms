@@ -58,11 +58,13 @@ Availability: source-checkout development runs only (`src/developmentFixture`); 
 
 Permission level: 0. Side: client only. Audience: JAWMS contributors.
 Purpose/result: `arm` captures a harmless callback with the current mana delivery guard and logs its initial result. After respawn, dimension change or reconnect, `check` should log `callbackReached=false` for the old callback. The probe logs player and world identity and snapshot changes without modifying mana.
-Failure conditions: invalid arguments, arming without a snapshot or checking before arming.
-Cleanup/reset: `off` releases the callback and stops logging.
+With HUD diagnostics enabled, use `capture` after two confirmed mana shortages on a supported connection. `replay` submits the duplicate and an older ID through the captured client receive guard. Both should report stale, including after a world change. No server action is sent.
+After replacement, replay also checks the retired context with an unseen sequence. Expect a third stale result.
+Failure conditions: invalid arguments, arming without a snapshot, checking before arming, capturing too early or replaying before capture.
+Cleanup/reset: `off` releases all callbacks and stops logging.
 
 ```text
-/jawms-view <arm|check|off>
+/jawms-view <arm|check|capture|replay|off>
 ```
 
 ### `/jawms-test`

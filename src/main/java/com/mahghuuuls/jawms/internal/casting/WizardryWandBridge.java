@@ -709,6 +709,7 @@ public final class WizardryWandBridge {
 
     static void refused(EntityPlayer player, EnumHand hand, Spell spell, WandDecision.Reason reason) {
         if (CastingDiagnostics.isEnabled()) CastingDiagnostics.refusal(player, hand, spell.getRegistryName(), reason);
+        if (reason == WandDecision.Reason.MANA) ManaNetwork.confirmedShortage(player);
     }
 
     private static void notifyInsufficient(

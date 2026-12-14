@@ -12,12 +12,16 @@ public final class ManaDeliveryOrder {
     private volatile long received;
     private long installed;
     private boolean retired;
+    private final ShortageBinding feedback = new ShortageBinding();
+
+    public ShortageBinding feedback() { return feedback; }
 
     public void receivedRespawn() {
         received = Math.incrementExact(received);
     }
 
     public void retire() {
+        feedback.retire();
         retired = true;
     }
 
@@ -29,9 +33,14 @@ public final class ManaDeliveryOrder {
 
     /** Capture on receipt, validate only on the game thread. */
     public Runnable guard(Runnable delivery) {
+        return guard(delivery, () -> {});
+    }
+
+    public Runnable guard(Runnable delivery, Runnable discarded) {
         long original = received;
         return () -> {
             if (!retired && original == installed) delivery.run();
+            else discarded.run();
         };
     }
 }

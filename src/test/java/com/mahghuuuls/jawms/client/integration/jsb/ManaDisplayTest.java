@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ManaDisplayTest {
     @Test void current() throws Exception {
         isolated(Hud.class.getProtectionDomain().getCodeSource().getLocation(), "check");
+        isolated(Hud.class.getProtectionDomain().getCodeSource().getLocation(), "failure");
     }
 
     @Test void absentOrMissingProbe() throws Exception {
@@ -100,10 +101,27 @@ public class ManaDisplayTest {
 
     public static void absent() {
         ManaDisplay display = new ManaDisplay();
+        assertNull(display.bindShortages());
         display.getClass().getMethods();
         assertTrue(display.useNative());
         display.connect("unknown", ClientManaSnapshot::unavailable);
         assertTrue(display.useNative());
+    }
+
+    public static void failure() {
+        SignalHud hud = new SignalHud();
+        hud.start();
+        hud.choice = Registration.Display.BARS;
+        ManaDisplay display = new ManaDisplay();
+        display.connect("1.0.0", () -> hud.snapshot);
+        java.util.function.LongPredicate bound = display.bindShortages();
+        assertNotNull(bound);
+        assertTrue(bound.test(1));
+        assertFalse(bound.test(2));
+        assertFalse(bound.test(3));
+        assertEquals(2, hud.signals);
+        assertNull(display.bindShortages());
+        assertFalse(display.useNative());
     }
 
     public static void check() {
@@ -113,6 +131,7 @@ public class ManaDisplayTest {
         display.connect("future", () -> hud.snapshot);
         display.connect("future", () -> null);
         assertEquals(1, hud.calls);
+        assertNull(display.bindShortages());
         assertEquals("jawms:mana", hud.entry.id);
         assertEquals("Mana", hud.entry.label);
         assertEquals("jawms:textures/gui/mana.png", hud.entry.icon);
@@ -151,7 +170,18 @@ public class ManaDisplayTest {
         assertTrue(declined.useNative());
     }
 
-    static final class Fake extends Hud implements Registration {
+    static final class SignalHud extends Fake implements com.mahghuuuls.justsomebars.api.v1.Feedback {
+        int signals;
+        @Override public com.mahghuuuls.justsomebars.api.v1.Feedback feedback() { return this; }
+        @Override public boolean confirmedShortage(long sequence) {
+            signals++;
+            if (sequence == 2) throw new LinkageError();
+            return true;
+        }
+        @Override public boolean request(Effect effect) { throw new AssertionError(); }
+    }
+
+    static class Fake extends Hud implements Registration {
         int calls, releases;
         boolean reject, throwDisplay;
         Entry entry;

@@ -14,6 +14,10 @@ import java.util.Map;
 public class CommonProxy {
     public void postInit() {}
 
+    public Runnable guardShortage(Object handler, net.minecraftforge.fml.common.network.simpleimpl.IMessage message) {
+        return () -> {};
+    }
+
 
     public boolean allowWandPacket(net.minecraft.network.NetworkManager manager, net.minecraft.network.INetHandler handler,
             net.minecraft.network.Packet<?> packet) { return true; }

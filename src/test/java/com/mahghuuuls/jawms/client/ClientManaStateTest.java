@@ -14,6 +14,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ClientManaStateTest {
 
+    @Test void lateSubscriptionBindsOnlyMatchingReadyPublication() {
+        Object handler = new Object(), world = new Object(), player = new Object();
+        withClientSink(() -> ClientManaState.deliver(handler, world, player, () -> {
+            ClientManaState.accept(12, 60, 2.4, 7);
+            assertFalse(ClientManaState.publish(frame(1, new com.mahghuuuls.jawms.internal.mana.ManaStateMessage(
+                    30, 60, 2.4, 6)), handler, handler));
+            assertTrue(ClientManaState.publish(frame(1, new com.mahghuuuls.jawms.internal.mana.ManaStateMessage(
+                    12, 60, 2.4, 7)), handler, handler));
+            assertFalse(ClientManaState.publish(frame(2, managedView(1, 2, false, 0, 0)), handler, handler));
+            assertFalse(ClientManaState.snapshot(handler).isAvailable());
+            assertTrue(ClientManaState.publish(frame(3, managedView(2, 2, true, 0, 1)), handler, handler));
+            assertFalse(ClientManaState.publish(frame(3, managedView(2, 2, true, 0, 1)), handler, handler));
+            assertEquals(0, ClientManaState.snapshot(handler).getCurrentMana());
+        }));
+    }
+
+    private static com.mahghuuuls.jawms.internal.mana.ShortageMessages.Publication frame(long context,
+            net.minecraftforge.fml.common.network.simpleimpl.IMessage message) {
+        io.netty.buffer.ByteBuf b = io.netty.buffer.Unpooled.buffer();
+        try {
+            b.writeLong(1).writeLong(context).writeBoolean(message instanceof com.mahghuuuls.jawms.internal.mana.ManaReadinessMessage);
+            message.toBytes(b);
+            com.mahghuuuls.jawms.internal.mana.ShortageMessages.Publication frame =
+                    new com.mahghuuuls.jawms.internal.mana.ShortageMessages.Publication();
+            frame.fromBytes(b);
+            return frame;
+        } finally { b.release(); }
+    }
+
     @Test
     void ordinaryRespawnRetainsRevisionFloorAndAcceptsUnchangedZero() {
         Object handler = new Object(), world = new Object(), player = new Object(), clone = new Object();
