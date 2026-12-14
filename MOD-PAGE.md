@@ -1,6 +1,6 @@
-JAWMS gives every player one persistent mana pool for Electroblob's Wizardry. Casting draws mana from the player instead of from each wand, mana regenerates over time, Wizardry equipment improves the player's mana capabilities, and a configurable bar shows the current amount.
+JAWMS gives every player one persistent mana pool for Electroblob's Wizardry. Wand spells draw mana from the player instead of from each wand, mana regenerates over time, Wizardry equipment improves the player's mana capabilities, and a configurable bar shows the current amount.
 
-There are already good mods that add player mana to Wizardry, including [Wizardry Player Mana](https://www.curseforge.com/minecraft/mc-mods/wizardry-player-mana) and [Wizardry Player Mana Tweaked](https://www.curseforge.com/minecraft/mc-mods/wizardryplayermanatweaked). Those solutions work well for their intended scope. JAWMS focuses on a more extensive system for players, modpack creators, and addon developers who want detailed control over the complete mana economy.
+There are already good mods that add player mana to Wizardry, including [Wizardry Player Mana](https://www.curseforge.com/minecraft/mc-mods/wizardry-player-mana) and [Wizardry Player Mana Tweaked](https://www.curseforge.com/minecraft/mc-mods/wizardryplayermanatweaked). Those solutions work well for their intended scope. JAWMS focuses on a more extensive system for players, modpack creators, and addon developers who want detailed control over the complete mana economy.<br>
 
 <span style="color:#d6a100">**AI usage disclaimer:** This mod was developed with AI-agent assistance using [this agent workflow](https://github.com/mahghuuuls/minecraft-1.12.2-mod-agent-workflow). The project owner reviewed the work during development.</span>
 
@@ -9,7 +9,8 @@ There are already good mods that add player mana to Wizardry, including [Wizardr
 ### What Changes While Playing
 
 - Mana belongs to the player, so changing wands does not give a separate mana pool.
-- Spells consume player mana. If there is not enough mana, the spell cannot be cast.
+- In Survival, wand spells draw on player mana. Demonic Seal can cover a shortfall with hunger for eligible casts. Scrolls don't use player mana.
+- Mana crystals still work for crafting and charging Wizard armor, but no longer recharge wands.
 - Mana regenerates naturally, but regeneration normally pauses briefly after casting and while channeling a continuous spell.
 - Wizardry armor and robes increase maximum mana and mana regeneration.
 - Mana flasks restore player mana, with any configured remainder going to eligible Wizard armor.
@@ -19,7 +20,13 @@ Wizardry's spell selection, tiers, cooldowns, progression, charge-up behavior, a
 
 ### Mana Bar and Companion Addons
 
-The built-in display is a simple blue mana bar. It can hide while full, show different numeric values, use different anchors and offsets, change size, and fill in any of four directions. It can also be disabled completely.
+The built-in blue bar hides at full mana by default. Cast a spell that spends mana to see it. You can change the numbers, position, size and fill direction, or turn the bar off.
+
+**Just Some Bars**
+
+Just Some Bars (JSB) can automatically display your mana in place of the built-in bar. JSB controls where and when it appears. When the server rejects a wand cast for insufficient mana, the bar can flash red. Without server support for that notification, the bar still works but won't flash.
+
+You don't need to disable the built-in bar. If JSB hides a full bar, JAWMS keeps it hidden. When JSB hands control back, for example in Creative mode, your built-in settings apply again. If you see two mana bars, check whether another HUD addon is drawing its own.
 
 Players can customize or extend JAWMS with companion addons:
 
@@ -38,6 +45,9 @@ Required:
 Optional:
 
 - Baubles `1.5.2` or newer for equipped Baubles-slot effects
+- Just Some Bars on the client for the alternative mana display. The server doesn't need JSB.
+
+For multiplayer, install JAWMS on both the client and the server.
 
 ## For Modpack Creators
 
@@ -66,7 +76,7 @@ JAWMS generates three files:
 - `config/jawms/integrations/ebwizardry.cfg` controls Wizardry upgrades, artefacts, Demonic Seal, and Font of Mana.
 - `config/jawms/jawms-client.cfg` controls the local HUD.
 
-Valid server-side changes can be applied with `/jawms reload`. If an integration file contains an invalid value, JAWMS keeps the previous valid integration rules instead of partially applying a broken revision. The detailed reference below explains the defaults, formulas, and configured-item rule format.
+Server operators can apply valid server-side changes with `/jawms reload`. See the [Command Reference](https://github.com/mahghuuuls/jawms/blob/main/docs/COMMANDS.md) for permissions and troubleshooting tools. If an integration file contains an invalid value, JAWMS keeps the previous valid integration rules instead of partially applying a broken revision. The detailed reference below explains the defaults, formulas, and configured-item rule format.
 
 ## For Mod Developers
 

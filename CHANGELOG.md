@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0]
+
+### Added
+
+- Just Some Bars can display player mana and highlight a cast refused for insufficient mana. The integration is optional and client-side. The server confirms shortages for the affected player only.
+
+### Changed
+
+- The mana display waits for fresh player data after respawn, dimension changes and reconnects instead of showing a stale balance or treating missing data as zero.
+- JAWMS keeps the built-in bar available when Just Some Bars declines control. Independent HUD addons still receive their normal callbacks.
+
+The public API remains at `1.10`.
+
 ## [1.5.0]
 
 ### Added
