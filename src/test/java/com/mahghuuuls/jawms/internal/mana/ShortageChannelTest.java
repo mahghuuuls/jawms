@@ -53,6 +53,26 @@ class ShortageChannelTest {
             ShortageChannel.activate(handler, manager, token, 1, sync::add);
             assertEquals(Collections.singletonList(sender), sync);
             assertNotNull(ShortageChannel.session(sender));
+            // PlayerList installs the clone before the handler field changes.
+            EntityPlayerMP clone = mock(EntityPlayerMP.class);
+            clone.connection = handler;
+            net.minecraft.world.WorldServer world = mock(net.minecraft.world.WorldServer.class);
+            net.minecraft.server.MinecraftServer server = mock(net.minecraft.server.MinecraftServer.class);
+            net.minecraft.server.management.PlayerList players = mock(net.minecraft.server.management.PlayerList.class);
+            java.util.UUID id = java.util.UUID.randomUUID();
+            when(sender.getUniqueID()).thenReturn(id);
+            when(clone.getUniqueID()).thenReturn(id);
+            clone.world = world;
+            when(clone.getServerWorld()).thenReturn(world);
+            when(clone.getServer()).thenReturn(server);
+            when(server.getWorld(0)).thenReturn(world);
+            when(server.getPlayerList()).thenReturn(players);
+            when(players.getPlayerByUUID(id)).thenReturn(sender);
+            assertNull(ShortageChannel.session(clone));
+            when(players.getPlayerByUUID(id)).thenReturn(clone);
+            assertSame(ShortageChannel.session(sender), ShortageChannel.session(clone));
+            when(clone.getUniqueID()).thenReturn(java.util.UUID.randomUUID());
+            assertNull(ShortageChannel.session(clone));
             when(manager.isChannelOpen()).thenReturn(false);
             assertNull(ShortageChannel.session(sender));
             ShortageChannel.logout(sender);

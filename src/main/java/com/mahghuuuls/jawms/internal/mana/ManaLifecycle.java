@@ -206,7 +206,7 @@ public final class ManaLifecycle {
         return isCurrent(player, readiness.world);
     }
 
-    private static boolean isListedInWorld(EntityPlayerMP player, WorldServer world) {
+    static boolean isListedInWorld(EntityPlayerMP player, WorldServer world) {
         MinecraftServer server = player.getServer();
         return world != null && player.world == world && server != null
                 && server.getWorld(player.dimension) == world

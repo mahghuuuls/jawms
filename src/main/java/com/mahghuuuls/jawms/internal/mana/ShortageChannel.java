@@ -108,7 +108,13 @@ public final class ShortageChannel {
     }
 
     static ShortageSession session(EntityPlayerMP player) {
-        if (SERVER.isEmpty() || player.connection == null || player.connection.player != player) return null;
+        if (SERVER.isEmpty() || player.connection == null) return null;
+        // Forge publishes the respawn event after installing the clone in PlayerList
+        // but before NetHandlerPlayServer replaces its player field.
+        EntityPlayerMP previous = player.connection.player;
+        if (previous != player && (previous == null || previous.connection != player.connection
+                || !player.getUniqueID().equals(previous.getUniqueID())
+                || !ManaLifecycle.isListedInWorld(player, player.getServerWorld()))) return null;
         NetworkManager manager = player.connection.getNetworkManager();
         ShortageSession session = SERVER.get(manager);
         return session != null && session.subscribed(advertisement(manager)) ? session : null;
@@ -130,6 +136,7 @@ public final class ShortageChannel {
     }
 
     static void refused(EntityPlayerMP player) {
+        if (player.connection == null || player.connection.player != player) return;
         ShortageSession session = session(player);
         if (session == null) return;
         try {
