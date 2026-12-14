@@ -10,9 +10,12 @@ public final class ClientManaViewAdapter implements ClientManaViewBridge.View {
 
     @Override
     public ClientManaSnapshot getSnapshot() {
-        EntityPlayerSP player = Minecraft.getMinecraft().player;
+        Minecraft client = Minecraft.getMinecraft();
+        EntityPlayerSP player = client.player;
         NetHandlerPlayClient connection = player == null ? null : player.connection;
-        return ClientManaState.snapshot(connection != null && connection.getNetworkManager().isChannelOpen()
-                ? connection : null);
+        return connection != null && client.world != null && player.world == client.world
+                && connection.getNetworkManager().isChannelOpen()
+                ? ClientManaState.snapshot(connection, client.world, player)
+                : ClientManaSnapshot.unavailable();
     }
 }

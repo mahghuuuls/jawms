@@ -93,6 +93,9 @@ public final class ManaTestFixture {
 
     public static void preInitialize() {
         ContinuousTransportFixture.initialize();
+        if (net.minecraftforge.fml.common.FMLCommonHandler.instance().getSide().isClient()) {
+            com.mahghuuuls.jawms.testfixture.client.ManaViewObserver.install();
+        }
         if (developmentProviderRegistered) {
             return;
         }

@@ -169,8 +169,9 @@ public final class ManaStateMessage implements IMessage {
             }
 
             IThreadListener thread = FMLCommonHandler.instance().getWorldThread(context.netHandler);
-            thread.addScheduledTask(() ->
-                    JustAnotherWizardryManaSystemMod.proxy.acceptLegacyMana(message, context.netHandler));
+            thread.addScheduledTask(JustAnotherWizardryManaSystemMod.proxy.guardManaDelivery(
+                    context.netHandler, () -> JustAnotherWizardryManaSystemMod.proxy
+                            .acceptLegacyMana(message, context.netHandler)));
             return null;
         }
     }

@@ -78,8 +78,10 @@ public final class ManaReadinessMessage implements IMessage {
         @Override
         public IMessage onMessage(ManaReadinessMessage message, MessageContext context) {
             if (message.sequence > 0 && (message.payload == null || message.payload.isValid())) {
-                FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(() ->
-                        JustAnotherWizardryManaSystemMod.proxy.acceptManagedMana(message, context.netHandler));
+                FMLCommonHandler.instance().getWorldThread(context.netHandler).addScheduledTask(
+                        JustAnotherWizardryManaSystemMod.proxy.guardManaDelivery(context.netHandler,
+                                () -> JustAnotherWizardryManaSystemMod.proxy
+                                        .acceptManagedMana(message, context.netHandler)));
             }
             return null;
         }

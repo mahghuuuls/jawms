@@ -1,6 +1,7 @@
 package com.mahghuuuls.jawms.proxy;
 
 import com.mahghuuuls.jawms.client.ClientManaState;
+import com.mahghuuuls.jawms.client.ManaDeliveryOrder;
 import com.mahghuuuls.jawms.client.ClientManaViewAdapter;
 import com.mahghuuuls.jawms.client.ClientGameplayRules;
 import com.mahghuuuls.jawms.client.ClientContinuousCastGuard;
@@ -90,6 +91,17 @@ public final class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance().bus().register(new ClientContinuousCastGuard());
         FMLCommonHandler.instance().bus().register(new com.mahghuuuls.jawms.client.ClientParticipantUseGuard());
         FMLCommonHandler.instance().bus().register(new ClientHudConfigManager());
+    }
+
+    @Override
+    public Runnable guardManaDelivery(Object handler, Runnable delivery) {
+        return ((ManaDeliveryOrder.Owner) handler).jawms$manaOrder().guard(() -> {
+            Minecraft client = Minecraft.getMinecraft();
+            if (client.player != null && client.world != null && client.player.world == client.world
+                    && client.getConnection() == handler && client.player.connection.getNetworkManager().isChannelOpen()) {
+                ClientManaState.deliver(handler, client.world, client.player, delivery);
+            }
+        });
     }
 
     @Override

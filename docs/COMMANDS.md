@@ -52,7 +52,18 @@ All four mutation operations use the cause `jawms_devtools:command`. Developer T
 
 ## Contributor Development Fixtures
 
-Availability: source-checkout development runs only (`src/developmentFixture`); these commands are not in either released JAR. Audience: JAWMS contributors performing implementation regression and balance work. Side: logical server/integrated server. Permission level: 2. Their controls can deliberately alter fixture, entity, casting, food, item, or mana state.
+Availability: source-checkout development runs only (`src/developmentFixture`); these commands are not in either released JAR. Audience: JAWMS contributors performing implementation regression and balance work. Unless noted, commands run on the logical server at permission level 2. Their controls can deliberately alter fixture, entity, casting, food, item, or mana state.
+
+### `/jawms-view`
+
+Permission level: 0. Side: client only. Audience: JAWMS contributors.
+Purpose/result: `arm` captures a harmless callback with the current mana delivery guard and logs its initial result. After respawn, dimension change or reconnect, `check` should log `callbackReached=false` for the old callback. The probe logs player and world identity and snapshot changes without modifying mana.
+Failure conditions: invalid arguments, arming without a snapshot or checking before arming.
+Cleanup/reset: `off` releases the callback and stops logging.
+
+```text
+/jawms-view <arm|check|off>
+```
 
 ### `/jawms-test`
 

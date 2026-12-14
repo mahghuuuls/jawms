@@ -39,6 +39,10 @@ public class CommonProxy {
         // Common initialization is performed without referencing client classes.
     }
 
+    public Runnable guardManaDelivery(Object handler, Runnable delivery) {
+        return delivery;
+    }
+
     public void acceptLegacyMana(com.mahghuuuls.jawms.internal.mana.ManaStateMessage message, Object handler) {
     }
 

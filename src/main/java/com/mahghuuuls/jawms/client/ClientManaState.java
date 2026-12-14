@@ -16,11 +16,22 @@ import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 public final class ClientManaState {
 
     private static Object viewConnection;
+    private static Object viewWorld;
+    private static Object viewPlayer;
     private static long managedSequence;
     private static boolean managedHeld;
     private static UUID managedGeneration;
     private static boolean awaitingLifecycle;
     private static int currentMana;
+
+    /** Called on the game thread after the ordered vanilla handoff. */
+    public static void deliver(Object handler, Object world, Object player, Runnable delivery) {
+        bindConnection(handler);
+        if (viewPlayer != null && (viewPlayer != player || viewWorld != world)) return;
+        viewWorld = world;
+        viewPlayer = player;
+        delivery.run();
+    }
 
     public static boolean acceptsLegacy(Object handler, Object activeConnection) {
         if (handler == null || handler != activeConnection) return false;
@@ -47,10 +58,16 @@ public final class ClientManaState {
     }
 
     public static void invalidateLifecycle(Object handler, Object activeConnection) {
-        if (handler == null || handler != activeConnection || handler != viewConnection || managedSequence == 0) return;
-        awaitingLifecycle = true;
-        managedHeld = true;
+        if (handler == null || handler != activeConnection || handler != viewConnection) return;
+        viewPlayer = null;
+        viewWorld = null;
+        awaitingLifecycle = managedSequence != 0;
+        managedHeld = awaitingLifecycle;
+        // Ordinary clones and transfers advance the same revision stream.
+        // Forget the values, not the last revision we already displayed.
+        long previous = revision;
         clear();
+        if (!managedHeld) revision = previous;
     }
 
     public static boolean isManagedHeld(Object activeConnection) {
@@ -60,6 +77,8 @@ public final class ClientManaState {
     private static void bindConnection(Object handler) {
         if (handler != null && viewConnection == handler) return;
         viewConnection = handler;
+        viewPlayer = null;
+        viewWorld = null;
         managedSequence = 0;
         managedHeld = false;
         managedGeneration = null;
@@ -78,10 +97,14 @@ public final class ClientManaState {
 
     private static final class PublishedSnapshot {
         private final Object connection;
+        private final Object world;
+        private final Object player;
         private final ClientManaSnapshot value;
 
         private PublishedSnapshot(Object connection, ClientManaSnapshot value) {
             this.connection = connection;
+            this.world = viewWorld;
+            this.player = viewPlayer;
             this.value = value;
         }
     }
@@ -102,7 +125,7 @@ public final class ClientManaState {
             double globalCostMultiplier,
             Map<Element, Double> elementCostMultiplier
     ) {
-        if (!available || incomingRevision > revision) {
+        if (incomingRevision > revision) {
             currentMana = current;
             maximumMana = maximum;
             effectiveRegeneration = regeneration;
@@ -124,9 +147,14 @@ public final class ClientManaState {
     }
 
     static ClientManaSnapshot snapshot(Object activeConnection) {
+        return snapshot(activeConnection, viewWorld, viewPlayer);
+    }
+
+    static ClientManaSnapshot snapshot(Object activeConnection, Object world, Object player) {
         // The visible connection can disappear before the queued disconnect cleanup runs.
         PublishedSnapshot published = publishedSnapshot;
         return activeConnection != null && published != null && published.connection == activeConnection
+                && published.world == world && published.player == player
                 ? published.value
                 : ClientManaSnapshot.unavailable();
     }

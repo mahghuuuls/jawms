@@ -194,6 +194,18 @@ class MixinBootstrapContractTest {
     }
 
     @Test
+    void bothManaHandlersFenceTheTaskBeforeScheduling() throws Exception {
+        for (String message : Arrays.asList("ManaStateMessage", "ManaReadinessMessage")) {
+            ClassNode type = bytecode("com/mahghuuuls/jawms/internal/mana/" + message + "$Handler");
+            MethodNode receiver = type.methods.stream().filter(m -> m.name.equals("onMessage")
+                    && (m.access & Opcodes.ACC_BRIDGE) == 0).findFirst().get();
+            int guard = callIndex(receiver, "guardManaDelivery");
+            int schedule = callIndex(receiver, "addScheduledTask");
+            assertEquals(receiver.instructions.get(schedule), nextInstruction(receiver.instructions.get(guard)));
+        }
+    }
+
+    @Test
     void newCommonLifecycleHooksHaveNoClientLinkage() throws Exception {
         for (String name : Arrays.asList("mixin/PlayerListManaLifecycleMixin", "mixin/EntityPlayerManaLifecycleMixin",
                 "internal/mana/ManaLifecycle")) {

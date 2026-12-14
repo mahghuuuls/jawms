@@ -15,6 +15,80 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ClientManaStateTest {
 
     @Test
+    void ordinaryRespawnRetainsRevisionFloorAndAcceptsUnchangedZero() {
+        Object handler = new Object(), world = new Object(), player = new Object(), clone = new Object();
+        ClientManaState.deliver(handler, world, player, () -> ClientManaState.accept(0, 60, 2.4, 7));
+        assertTrue(ClientManaState.snapshot(handler, world, player).isAvailable());
+        assertFalse(ClientManaState.snapshot(handler, world, clone).isAvailable());
+        assertFalse(ClientManaState.snapshot(handler, new Object(), player).isAvailable());
+        ClientManaState.invalidateLifecycle(handler, handler);
+        ClientManaState.invalidateLifecycle(handler, handler);
+        assertFalse(ClientManaState.isManagedHeld(handler));
+        assertTrue(ClientManaState.acceptsLegacy(handler, handler));
+        ClientManaState.deliver(handler, world, clone, () -> ClientManaState.accept(12, 60, 2.4, 7));
+        assertFalse(ClientManaState.snapshot(handler, world, clone).isAvailable());
+        ClientManaState.deliver(handler, world, clone, () -> ClientManaState.accept(0, 60, 2.4, 8));
+        ClientManaState.deliver(handler, world, player, () -> ClientManaState.accept(50, 60, 2.4, 99));
+        ClientManaSnapshot fresh = ClientManaState.snapshot(handler, world, clone);
+        assertTrue(fresh.isAvailable());
+        assertEquals(0, fresh.getCurrentMana());
+        assertEquals(8, fresh.getRevision());
+    }
+
+    @Test
+    void twoQueuedTransfersRejectDelayedSourceEvenWithHigherRevision() {
+        Object handler = new Object(), player = new Object();
+        ManaDeliveryOrder order = new ManaDeliveryOrder();
+        assertTrue(ClientManaState.acceptsLegacy(handler, handler));
+        ClientManaState.accept(20, 60, 0, 1);
+        Runnable source = order.guard(() -> ClientManaState.accept(47, 60, 0, 99));
+        order.receivedRespawn();
+        Runnable first = order.guard(() -> ClientManaState.deliver(handler, "nether", player,
+                () -> ClientManaState.accept(20, 60, 0, 2)));
+        order.receivedRespawn();
+        Runnable second = order.guard(() -> ClientManaState.deliver(handler, "home", player,
+                () -> ClientManaState.accept(30, 60, 0, 3)));
+        order.retire();
+        ClientManaState.invalidateLifecycle(handler, handler);
+        source.run();
+        assertFalse(ClientManaState.isAvailable());
+        order.installedRespawn();
+        source.run();
+        assertFalse(ClientManaState.isAvailable());
+        first.run();
+        assertEquals(20, ClientManaState.snapshot(handler, "nether", player).getCurrentMana());
+        order.retire();
+        ClientManaState.invalidateLifecycle(handler, handler);
+        order.installedRespawn();
+        first.run();
+        assertFalse(ClientManaState.isAvailable());
+        second.run();
+        source.run();
+        assertEquals(30, ClientManaState.snapshot(handler, "home", player).getCurrentMana());
+    }
+
+    @Test
+    void retiredManagedTaskCannotPoisonDestinationSequence() {
+        Object handler = new Object();
+        ManaDeliveryOrder order = new ManaDeliveryOrder();
+        withClientSink(() -> {
+            ClientManaState.acceptManaged(managedView(1, 1, true, 10, 9), handler, handler);
+            Runnable stale = order.guard(() ->
+                    ClientManaState.acceptManaged(managedView(99, 1, false, 0, 0), handler, handler));
+            order.retire();
+            ClientManaState.invalidateLifecycle(handler, handler);
+            order.receivedRespawn();
+            order.installedRespawn();
+            stale.run();
+            ClientManaState.acceptManaged(managedView(2, 2, false, 0, 0), handler, handler);
+            assertFalse(ClientManaState.snapshot(handler).isAvailable());
+            ClientManaState.acceptManaged(managedView(3, 2, true, 10, 1), handler, handler);
+            stale.run();
+            assertEquals(10, ClientManaState.snapshot(handler).getCurrentMana());
+        });
+    }
+
+    @Test
     void snapshotIsUnavailableWhenTheConnectionDisappearsBeforeCleanup() {
         Object connection = new Object();
         assertTrue(ClientManaState.acceptsLegacy(connection, connection));
