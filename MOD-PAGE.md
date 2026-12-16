@@ -22,7 +22,7 @@ Wizardry's spell selection, tiers, cooldowns, progression, charge-up behavior, a
 
 The built-in blue bar hides at full mana by default. Cast a spell that spends mana to see it. You can change the numbers, position, size and fill direction, or turn the bar off.
 
-**Just Some Bars**
+**[Just Some Bars](https://www.curseforge.com/minecraft/mc-mods/just-some-bars)**
 
 Just Some Bars (JSB) can automatically display your mana in place of the built-in bar. JSB controls where and when it appears. When the server rejects a wand cast for insufficient mana, the bar can flash red. Without server support for that notification, the bar still works but won't flash.
 
