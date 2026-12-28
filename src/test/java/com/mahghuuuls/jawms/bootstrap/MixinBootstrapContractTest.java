@@ -3,6 +3,11 @@ package com.mahghuuuls.jawms.bootstrap;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mahghuuuls.jawms.JustAnotherWizardryManaSystemMod;
+import com.mahghuuuls.jawms.Tags;
+import net.minecraftforge.fml.common.network.NetworkCheckHandler;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
@@ -15,6 +20,9 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.Map;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,11 +45,32 @@ class MixinBootstrapContractTest {
     private static final String BOOTSTRAP = "com/mahghuuuls/jawms/bootstrap/";
 
     @Test
+    void onlyPhysicalClientsOverrideForgeAdmissionAndRequireMatchingPeers() throws Exception {
+        Class<JustAnotherWizardryManaSystemMod> entry = JustAnotherWizardryManaSystemMod.class;
+        Method handler = entry.getMethod("acceptsRemoteMods", Map.class, Side.class);
+        assertEquals(1, Arrays.stream(entry.getMethods())
+                .filter(method -> method.isAnnotationPresent(NetworkCheckHandler.class)).count());
+        assertTrue(handler.isAnnotationPresent(NetworkCheckHandler.class));
+        assertEquals(Side.CLIENT, handler.getAnnotation(SideOnly.class).value());
+
+        JustAnotherWizardryManaSystemMod mod = new JustAnotherWizardryManaSystemMod();
+        for (Side remote : Side.values()) {
+            assertTrue(mod.acceptsRemoteMods(Collections.singletonMap("jawms", Tags.VERSION), remote));
+            assertFalse(mod.acceptsRemoteMods(Collections.emptyMap(), remote));
+            assertFalse(mod.acceptsRemoteMods(Collections.singletonMap("other", Tags.VERSION), remote));
+            assertFalse(mod.acceptsRemoteMods(Collections.singletonMap("jawms", "1.6.0"), remote));
+            assertFalse(mod.acceptsRemoteMods(Collections.singletonMap("jawms", "1.6.2"), remote));
+        }
+    }
+
+    @Test
     void admissionMetadataUsesTheTargetMinimum() throws Exception {
         ClassNode main = bytecode("com/mahghuuuls/jawms/JustAnotherWizardryManaSystemMod");
         AnnotationNode mod = main.visibleAnnotations.stream()
                 .filter(a -> a.desc.equals("Lnet/minecraftforge/fml/common/Mod;"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing normal mod entry"));
+        assertEquals("1.6.1", annotationValue(mod, "version"));
+        assertFalse(mod.values.contains("acceptableRemoteVersions"));
         String dependencies = annotationValue(mod, "dependencies");
         assertEquals("required-after:ebwizardry@[4.3.19,);"
                 + "required-after:mixinbooter@[10.7,);after:baubles@[1.5.2,)", dependencies);
@@ -270,6 +299,29 @@ class MixinBootstrapContractTest {
         Object configs = type.getMethod("getMixinConfigs").invoke(instance);
         assertEquals(Arrays.asList(config), configs);
         assertThrows(UnsupportedOperationException.class, () -> ((List<?>) configs).clear());
+    }
+
+    @Test
+    void ruleAndDisplayFallbacksReadUnscaledCostsThroughTheCompatibilityBoundary() throws Exception {
+        String root = "com/mahghuuuls/jawms/";
+        String integration = root + "internal/integration/wizardry/WizardryCompatibility";
+        for (String caller : Arrays.asList("internal/rules/GameplayRulesManager", "internal/casting/SpellCostService",
+                "client/ClientSpellCostPresentation", "proxy/ClientProxy")) {
+            boolean usesReader = false;
+            for (MethodNode method : bytecode(root + caller).methods) {
+                for (AbstractInsnNode instruction : method.instructions.toArray()) {
+                    if (!(instruction instanceof MethodInsnNode)) continue;
+                    MethodInsnNode call = (MethodInsnNode) instruction;
+                    if (call.owner.equals("electroblob/wizardry/spell/Spell")) {
+                        assertFalse(call.name.equals("getCost") || call.name.equals("getBaseCost"), caller);
+                    }
+                    if (call.owner.equals(integration) && call.name.equals("originalCost")) {
+                        usesReader = true;
+                    }
+                }
+            }
+            assertTrue(usesReader, caller);
+        }
     }
 
     private static String annotationValue(AnnotationNode node, String key) {

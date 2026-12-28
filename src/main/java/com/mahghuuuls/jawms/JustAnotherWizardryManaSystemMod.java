@@ -16,12 +16,16 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
+import net.minecraftforge.fml.common.network.NetworkCheckHandler;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Map;
 
 @Mod(
         modid = Tags.MOD_ID,
@@ -46,6 +50,14 @@ public final class JustAnotherWizardryManaSystemMod {
             serverSide = "com.mahghuuuls.jawms.proxy.CommonProxy"
     )
     public static CommonProxy proxy;
+
+    // Forge accepts a missing server mod by default. Dedicated servers must keep
+    // their default checker so rejection messages include both version numbers.
+    @SideOnly(Side.CLIENT)
+    @NetworkCheckHandler
+    public boolean acceptsRemoteMods(Map<String, String> remoteMods, Side remoteSide) {
+        return Tags.VERSION.equals(remoteMods.get(Tags.MOD_ID));
+    }
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
