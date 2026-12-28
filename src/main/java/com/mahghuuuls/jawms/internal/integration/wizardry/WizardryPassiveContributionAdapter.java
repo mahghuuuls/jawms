@@ -7,7 +7,6 @@ import com.mahghuuuls.jawms.api.ManaContributionFailure;
 import com.mahghuuuls.jawms.api.ManaContributionSourceKind;
 import com.mahghuuuls.jawms.internal.modifier.ContributionEvaluationRecord;
 import com.mahghuuuls.jawms.internal.rules.WizardryIntegrationRules;
-import electroblob.wizardry.event.ArtefactCheckEvent;
 import electroblob.wizardry.item.ItemArtefact;
 import electroblob.wizardry.item.ItemWand;
 import electroblob.wizardry.registry.WizardryItems;
@@ -18,8 +17,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.Event;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -168,20 +165,7 @@ public final class WizardryPassiveContributionAdapter {
         if (!condensing.isEnabled()) {
             return 0;
         }
-        ArtefactCheckEvent event = new ArtefactCheckEvent(player, condensing);
-        if (MinecraftForge.EVENT_BUS.post(event)) {
-            return 0;
-        }
-        int count = 0;
-        for (ItemArtefact artefact : ItemArtefact.getActiveArtefacts(
-                player, ItemArtefact.Type.RING
-        )) {
-            if (artefact == WizardryItems.ring_condensing) {
-                count++;
-            }
-        }
-        // Preserve ArtefactCheckEvent.ALLOW compatibility when no physical stack was selected.
-        return event.getResult() == Event.Result.ALLOW ? Math.max(1, count) : count;
+        return WizardryCompatibility.activeRings(player, condensing);
     }
 
     static ManaContribution condensingContribution(

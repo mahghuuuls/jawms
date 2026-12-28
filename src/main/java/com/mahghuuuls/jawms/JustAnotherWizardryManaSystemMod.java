@@ -1,5 +1,7 @@
 package com.mahghuuuls.jawms;
 
+import com.mahghuuuls.jawms.internal.integration.wizardry.WizardryCompatibility;
+
 import com.mahghuuuls.jawms.internal.mana.ManaBootstrap;
 import com.mahghuuuls.jawms.internal.rules.GameplayRulesManager;
 import com.mahghuuuls.jawms.internal.rules.JawmsCommand;
@@ -48,6 +50,7 @@ public final class JustAnotherWizardryManaSystemMod {
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         LOGGER.info("Initializing {}.", Tags.MOD_NAME);
+        WizardryCompatibility.verify();
         File configurationDirectory = new File(
                 event.getModConfigurationDirectory(), Tags.MOD_ID
         );
