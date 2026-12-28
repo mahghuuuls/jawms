@@ -16,6 +16,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SpellCostCompilerTest {
 
     @Test
+    void noviceCostDistinguishesUnscaledInputFromCappedDoubleAndOverride() {
+        for (int input : new int[]{20, 40}) {
+            List<SpellCostCompiler.SpellDefinition> spells = Collections.singletonList(spell("novice", input, 1));
+            assertEquals(input == 20 ? 20.0 : 25.0, SpellCostCompiler.compile(
+                    GameplayRules.DEFAULT_COST_FORMULA, Collections.emptyMap(), spells,
+                    warning -> { throw new AssertionError(warning); }).get(id("novice")).doubleValue());
+            assertEquals(7.0, SpellCostCompiler.compile(
+                    GameplayRules.DEFAULT_COST_FORMULA, Collections.singletonMap(id("novice"), 7), spells,
+                    warning -> { throw new AssertionError(warning); }).get(id("novice")).doubleValue());
+        }
+    }
+
+    @Test
     void defaultFormulaPreservesSmallCostsAndCapsHigherTiers() {
         List<SpellCostCompiler.SpellDefinition> spells = Arrays.asList(
                 spell("novice", 10, 1),

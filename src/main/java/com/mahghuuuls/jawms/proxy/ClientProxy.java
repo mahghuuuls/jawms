@@ -1,5 +1,6 @@
 package com.mahghuuuls.jawms.proxy;
 
+import com.mahghuuuls.jawms.internal.integration.wizardry.WizardryCompatibility;
 import com.mahghuuuls.jawms.client.ClientManaState;
 import com.mahghuuuls.jawms.client.ManaDeliveryOrder;
 import com.mahghuuuls.jawms.client.ClientManaViewAdapter;
@@ -213,7 +214,7 @@ public final class ClientProxy extends CommonProxy {
         }
         double baseCost = ClientGameplayRules.getSpellCost(
                 spell.getRegistryName(),
-                (double) spell.getCost()
+                (double) WizardryCompatibility.originalCost(spell)
         );
         return SpellCostService.roundFinalCost(
                 baseCost,

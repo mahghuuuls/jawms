@@ -1,5 +1,6 @@
 package com.mahghuuuls.jawms.internal.casting;
 
+import com.mahghuuuls.jawms.internal.integration.wizardry.WizardryCompatibility;
 import com.mahghuuuls.jawms.internal.rules.GameplayRules;
 import com.mahghuuuls.jawms.internal.rules.GameplayRulesManager;
 import electroblob.wizardry.spell.Spell;
@@ -48,7 +49,8 @@ public final class SpellCostService {
 
     public static double getConfiguredBaseCost(GameplayRules rules, Spell spell) {
         ResourceLocation spellId = spell.getRegistryName();
-        return spellId == null ? spell.getCost() : rules.getSpellCost(spellId, spell.getCost());
+        int original = WizardryCompatibility.originalCost(spell);
+        return spellId == null ? original : rules.getSpellCost(spellId, original);
     }
 
     public static double retainedContextualFactor(float factor) {
