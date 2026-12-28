@@ -8,7 +8,8 @@ There are already good mods that add player mana to Wizardry, including [Wizardr
 
 ### What Changes While Playing
 
-- Mana belongs to the player, so changing wands does not give a separate mana pool.
+- You start with full mana. All your wands share that pool, and you keep your remaining mana through death, dimension changes and reconnects.
+- Raising your maximum mana doesn't refill the pool. If changing gear or wands lowers your maximum, you lose any mana above the new limit.
 - In Survival, wand spells draw on player mana. Demonic Seal can cover a shortfall with hunger for eligible casts. Scrolls don't use player mana.
 - Mana crystals still work for crafting and charging Wizard armor, but no longer recharge wands.
 - Mana regenerates naturally, but regeneration normally pauses briefly after casting and while channeling a continuous spell.
@@ -20,7 +21,7 @@ Wizardry's spell selection, tiers, cooldowns, progression, charge-up behavior, a
 
 ### Mana Bar and Companion Addons
 
-The built-in blue bar hides at full mana by default. Cast a spell that spends mana to see it. You can change the numbers, position, size and fill direction, or turn the bar off.
+The built-in blue bar hides at full mana by default. Cast a spell that spends mana in Survival to see it. Creative casting doesn't spend mana. You can change the numbers, position, size and fill direction, or turn the bar off.
 
 **[Just Some Bars](https://www.curseforge.com/minecraft/mc-mods/just-some-bars)**
 
@@ -47,7 +48,7 @@ Optional:
 - Baubles `1.5.2` or newer for equipped Baubles-slot effects
 - Just Some Bars on the client for the alternative mana display. The server doesn't need JSB.
 
-For multiplayer, install JAWMS on both the client and the server.
+If you use Wizardry 4.3.19, update Wizardry before starting JAWMS 1.6.1. Wizardry versions newer than 4.3.20 are untested. For multiplayer, install the same version of JAWMS on the client and server.
 
 ## For Modpack Creators
 
@@ -56,7 +57,7 @@ JAWMS is designed so that its default balance can be replaced without writing an
 - Base maximum mana, mana regeneration, and the delay before regeneration resumes.
 - The mana added by each Wizardry armor slot.
 - A general spell-cost formula based on the original Wizardry cost and spell tier.
-- Exact mana-cost overrides for individual spells.
+- Base cost overrides for individual spells.
 - The strength of diminishing-return Spell Efficiency.
 - Mana flask restoration and Wizard armor overflow behavior.
 - Mana properties granted by any registered item while worn, equipped as a Bauble, or held in either hand.
@@ -184,7 +185,9 @@ spells {
 }
 ```
 
-`original_cost` is the cost registered by Wizardry before JAWMS changes it. `tier` is `1` for novice, `2` for apprentice, `3` for advanced, and `4` for master. The default formula keeps inexpensive spells at their original cost while capping the configured base cost by tier at `25`, `50`, `75`, or `100` mana.
+`original_cost` is the spell's cost before Wizardry applies its mana consumption multiplier. `tier` is `1` for novice, `2` for apprentice, `3` for advanced, and `4` for master. The default formula keeps inexpensive spells at their original cost while capping the configured base cost by tier at `25`, `50`, `75`, or `100` mana.
+
+For example, a novice spell with an original cost of 20 keeps a base cost of 20 even when Wizardry's mana consumption multiplier is set to 2. A JAWMS override of 7 sets its base cost to 7. Wizardry's cooldown multiplier still applies once.
 
 The expression language supports numbers, both variables, parentheses, and these operations:
 
@@ -209,6 +212,8 @@ spells {
 }
 ```
 
+Spell books show the server's base cost. Spell Efficiency and other modifiers can change what you pay.
+
 An override always wins over the formula. Invalid formulas or results fall back safely to the affected spell's original cost, while an unknown override is ignored with a warning.
 
 Spell Efficiency is not a percentage. With configured scale `K`, its cost factor is:
@@ -231,7 +236,7 @@ JAWMS gives configurable player-mana behavior to Wizardry mechanics that previou
 - **Condenser:** increases mana regeneration while an upgraded wand is held.
 - **Siphon:** restores mana after qualifying kills.
 - **Melee:** spends player mana to enhance successful wand melee attacks.
-- **Ring of Condensing:** adds mana regeneration, with multiple active rings stacking.
+- **Ring of Condensing:** each active ring adds 0.5 mana per second by default. With Baubles, equip rings in ring slots. Without Baubles, Wizardry selects active rings from your hands and hotbar. Only the selected rings stack.
 - **Ring of Siphoning:** improves Siphon's mana restoration.
 - **Ring of Extraction:** restores mana after attributable Wizardry sorcery kills.
 - **Perfectionist:** refunds the player mana paid for a Force Arrow that misses.

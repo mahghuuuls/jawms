@@ -22,18 +22,20 @@ JAWMS generates three configuration files:
 - `config/jawms/integrations/ebwizardry.cfg`: Electroblob's Wizardry upgrade, artefact, Demonic Seal, and Font of Mana replacements.
 - `config/jawms/jawms-client.cfg`: client-local HUD settings.
 
+JAWMS uses the spell's cost before Wizardry applies its mana consumption multiplier. Set base costs and overrides in `jawms.cfg`. Wizardry still controls cooldown scaling.
+
 Server operators can apply valid gameplay and integration changes with `/jawms reload`. Invalid integration revisions are rejected together so the previous valid behavior remains active.
 
 ## Requirements
 
-JAWMS targets Minecraft 1.12.2 with Forge-compatible loading on Cleanroom. JAWMS `1.6.1` requires the following dependencies.
+JAWMS supports Minecraft 1.12.2 on Forge and Cleanroom. JAWMS `1.6.1` requires the following dependencies.
 
 - Electroblob's Wizardry `4.3.20` or newer
 - MixinBooter `10.7` or newer (provided by Cleanroom; a separate mod on standard Forge)
 
-Install JAWMS on both the client and server for multiplayer. Baubles `1.5.2` or newer is optional.
+Install the same JAWMS version on the client and server for multiplayer. Baubles `1.5.2` or newer is optional.
 
-Tested on Cleanroom `0.7.20-alpha` with built-in MixinBooter `12.6`. See the addon guide for the separate development dependency pins.
+Use Wizardry `4.3.20` for the tested combination. Later versions meet the minimum but are untested. See the addon guide for development dependency pins.
 
 ## Just Some Bars
 

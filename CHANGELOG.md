@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.1]
+
+### Requirements
+
+- Update Electroblob's Wizardry to 4.3.20 or newer. Install the same JAWMS version on the client and server.
+
+### Fixed
+
+- Fixed crashes during startup and world loading with Electroblob's Wizardry 4.3.20.
+- Ring of Condensing now respects Wizardry's active ring selection. Ring of Extraction restores player mana on qualifying kills without recharging the wand.
+- JAWMS calculates spell costs from the original spell cost before Wizardry applies its mana consumption multiplier.
+- Clients now reject servers missing JAWMS.
+
 ## [1.6.0]
 
 ### Added

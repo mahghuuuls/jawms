@@ -11,7 +11,7 @@ Types under `com.mahghuuuls.jawms.internal` are implementation details and carry
 
 JAWMS `1.6.1` provides API `1.10`. Depend on the full JAWMS mod. [API History](API-HISTORY.md) records earlier releases and their API versions.
 
-Once published, find `jawms-1.6.1.jar` on the JAWMS Files page and put its numeric CurseForge file ID in your addon's `gradle.properties`.
+Find `jawms-1.6.1.jar` on the JAWMS Files page and put its numeric CurseForge file ID in your addon's `gradle.properties`.
 
 ```properties
 jawms_curseforge_file=REPLACE_WITH_NUMERIC_FILE_ID
