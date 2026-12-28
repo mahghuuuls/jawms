@@ -2,7 +2,6 @@ package com.mahghuuuls.jawms.internal.casting;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import electroblob.wizardry.packet.PacketSpellProperties;
 import electroblob.wizardry.spell.Spell;
 import electroblob.wizardry.util.SpellProperties;
 import io.netty.buffer.ByteBuf;
@@ -33,7 +32,7 @@ import static org.mockito.Mockito.when;
 class CastCostFixturePackagingTest {
 
     @Test
-    void singleModOriginLoadsProbePropertiesAndEncodesLoginPayload() throws Exception {
+    void singleModOriginLoadsAndRoundTripsEachProbePropertyBlock() throws Exception {
         File origin = new File(System.getProperty("jawms.castCostFixtureJar"));
         try (ZipFile jar = new ZipFile(origin)) {
             assertNotNull(jar.getEntry("example/jawmscast/CastCostFixture.class"));
@@ -72,7 +71,8 @@ class CastCostFixturePackagingTest {
             assertNotNull(value, names[i]);
             ByteBuf payload = Unpooled.buffer();
             try {
-                new PacketSpellProperties.Message(value).toBytes(payload);
+                // Registration test covers the full packet, including registry names and framing.
+                value.write(payload);
                 SpellProperties received = new SpellProperties(spell, payload);
                 assertEquals(costs[i], received.cost);
                 assertEquals(i == 4 ? 200 : 0, received.chargeup);

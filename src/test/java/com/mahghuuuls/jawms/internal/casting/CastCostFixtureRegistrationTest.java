@@ -129,17 +129,25 @@ class CastCostFixtureRegistrationTest {
         Class<?> message = loader.type("electroblob.wizardry.packet.PacketSpellProperties$Message");
         ByteBuf payload = Unpooled.buffer();
         try {
-            message.getMethod("toBytes", ByteBuf.class).invoke(message.getConstructor(values.getClass()).newInstance(values), payload);
+            Object spells = ordered.toArray((Object[]) java.lang.reflect.Array.newInstance(spell, ordered.size()));
+            Object outgoing = message.getConstructor(spells.getClass(), values.getClass()).newInstance(spells, values);
+            message.getMethod("toBytes", ByteBuf.class).invoke(outgoing, payload);
             Object received = message.newInstance();
             message.getMethod("fromBytes", ByteBuf.class).invoke(received, payload);
             assertEquals(0, payload.readableBytes());
-            Field array = message.getDeclaredField("propertiesArray");
-            array.setAccessible(true);
-            Object decoded = array.get(received);
-            assertEquals(ordered.size(), java.lang.reflect.Array.getLength(decoded));
+            Field entries = message.getDeclaredField("entries");
+            entries.setAccessible(true);
+            List<?> decoded = (List<?>) entries.get(received);
+            assertEquals(ordered.size(), decoded.size());
+            Class<?> entry = loader.type("electroblob.wizardry.packet.PacketSpellProperties$Message$Entry");
+            Field owner = entry.getDeclaredField("spell");
+            Field block = entry.getDeclaredField("properties");
+            owner.setAccessible(true);
+            block.setAccessible(true);
             for (int i = 0; i < ordered.size(); i++) {
                 Object expected = java.lang.reflect.Array.get(values, i);
-                Object actual = java.lang.reflect.Array.get(decoded, i);
+                assertSame(ordered.get(i), owner.get(decoded.get(i)));
+                Object actual = block.get(decoded.get(i));
                 for (Field field : properties.getDeclaredFields()) {
                     if (Modifier.isStatic(field.getModifiers())) continue;
                     field.setAccessible(true);

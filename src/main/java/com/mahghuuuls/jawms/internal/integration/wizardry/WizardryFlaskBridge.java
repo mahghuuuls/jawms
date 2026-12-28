@@ -16,7 +16,7 @@ import net.minecraft.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Version-pinned policy bridge for Wizardry 4.3.19 mana flasks. */
+/** Version-pinned policy bridge for Wizardry 4.3.20 mana flasks. */
 public final class WizardryFlaskBridge {
 
     private WizardryFlaskBridge() {

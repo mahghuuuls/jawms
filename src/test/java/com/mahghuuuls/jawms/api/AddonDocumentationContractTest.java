@@ -70,7 +70,7 @@ class AddonDocumentationContractTest {
         assertTrue(guide.contains(
                 "curse.maven:just-another-wizardry-mana-system-1643697:${jawms_curseforge_file}"
         ));
-        assertTrue(guide.contains("curse.maven:electroblobs-wizardry-265642:8320066"));
+        assertTrue(guide.contains("curse.maven:electroblobs-wizardry-265642:10632523"));
         assertTrue(guide.contains("zone.rong:mixinbooter:11.8"));
         assertTrue(guide.contains("required-after:" + mixinRange));
         assertTrue(guide.contains(jawmsRange));
@@ -117,6 +117,9 @@ class AddonDocumentationContractTest {
         assertTrue(guide.contains(jawmsRange));
         assertTrue(guide.contains(wizardryRange));
         assertTrue(guide.contains(mixinRange));
+        assertTrue(guide.contains("jawms-" + jawmsMinimum + ".jar"));
+        assertFalse("4.3.20".equals(wizardryMinimum) && "1.6.0".equals(jawmsMinimum),
+                "JAWMS 1.6.0 fails at startup with Wizardry 4.3.20");
         assertTrue(commands.contains("jawms-devtools-" + jawmsMinimum + ".jar"));
         assertTrue(commands.contains("JAWMS `[" + property("developer_tools_jawms_min_version") + ",)`"));
         assertTrue(readme.contains(

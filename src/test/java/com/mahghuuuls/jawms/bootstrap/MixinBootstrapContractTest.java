@@ -72,7 +72,7 @@ class MixinBootstrapContractTest {
         assertEquals("1.6.1", annotationValue(mod, "version"));
         assertFalse(mod.values.contains("acceptableRemoteVersions"));
         String dependencies = annotationValue(mod, "dependencies");
-        assertEquals("required-after:ebwizardry@[4.3.19,);"
+        assertEquals("required-after:ebwizardry@[4.3.20,);"
                 + "required-after:mixinbooter@[10.7,);after:baubles@[1.5.2,)", dependencies);
         JsonObject metadata = jsonArray("mcmod.info").get(0).getAsJsonObject();
         assertTrue(strings(metadata.getAsJsonArray("requiredMods")).contains("mixinbooter@[10.7,)"));
@@ -302,9 +302,8 @@ class MixinBootstrapContractTest {
     }
 
     @Test
-    void ruleAndDisplayFallbacksReadUnscaledCostsThroughTheCompatibilityBoundary() throws Exception {
+    void ruleAndDisplayFallbacksReadBaseCostDirectly() throws Exception {
         String root = "com/mahghuuuls/jawms/";
-        String integration = root + "internal/integration/wizardry/WizardryCompatibility";
         for (String caller : Arrays.asList("internal/rules/GameplayRulesManager", "internal/casting/SpellCostService",
                 "client/ClientSpellCostPresentation", "proxy/ClientProxy")) {
             boolean usesReader = false;
@@ -313,10 +312,10 @@ class MixinBootstrapContractTest {
                     if (!(instruction instanceof MethodInsnNode)) continue;
                     MethodInsnNode call = (MethodInsnNode) instruction;
                     if (call.owner.equals("electroblob/wizardry/spell/Spell")) {
-                        assertFalse(call.name.equals("getCost") || call.name.equals("getBaseCost"), caller);
-                    }
-                    if (call.owner.equals(integration) && call.name.equals("originalCost")) {
-                        usesReader = true;
+                        assertFalse(call.name.equals("getCost"), caller);
+                        if (call.name.equals("getBaseCost") && call.desc.equals("()I")) {
+                            usesReader = true;
+                        }
                     }
                 }
             }

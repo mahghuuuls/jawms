@@ -165,7 +165,14 @@ public final class WizardryPassiveContributionAdapter {
         if (!condensing.isEnabled()) {
             return 0;
         }
-        return WizardryCompatibility.activeRings(player, condensing);
+        // Wizardry posts the editable list once and returns no entries on cancellation.
+        int count = 0;
+        for (ItemArtefact selected : ItemArtefact.getActiveArtefacts(player, ItemArtefact.Type.RING)) {
+            if (selected == condensing) {
+                count++;
+            }
+        }
+        return count;
     }
 
     static ManaContribution condensingContribution(

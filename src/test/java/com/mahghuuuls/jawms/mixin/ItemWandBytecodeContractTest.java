@@ -84,7 +84,8 @@ class ItemWandBytecodeContractTest {
                 "Coordination must be able to reject before Wizardry success notifications");
         assertTrue(visitor.postPosition < visitor.debitPosition,
                 "Legacy ordering must remain Post before late deduction");
-        assertEquals(4, visitor.rightClickReturns);
+        // 4.3.20 adds a successful return for a reserved offhand interaction.
+        assertEquals(5, visitor.rightClickReturns);
         assertEquals(1, visitor.usingTickStopActiveHandCalls);
         assertEquals(1, visitor.stoppedUsingGetManaCalls);
         assertEquals(2, visitor.stoppedModifiersStores);

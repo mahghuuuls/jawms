@@ -1,6 +1,6 @@
 # JAWMS API History
 
-This reference records earlier JAWMS releases and their public API additions. Use the current [Addon Development Guide](ADDON-DEVELOPMENT.md) for JAWMS `1.6.0` and API `1.10`.
+This reference records earlier JAWMS releases and their public API additions. Use the current [Addon Development Guide](ADDON-DEVELOPMENT.md) for JAWMS `1.6.1` and API `1.10`.
 
 ## Release Matrix
 

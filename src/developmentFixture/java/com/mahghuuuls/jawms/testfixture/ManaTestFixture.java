@@ -24,7 +24,6 @@ import com.mahghuuuls.jawms.internal.integration.wizardry.payment.CastPaymentSer
 import com.mahghuuuls.jawms.internal.integration.wizardry.payment.CastPaymentContextManager;
 import com.mahghuuuls.jawms.internal.integration.wizardry.projectile.ForceArrowRefundTracker;
 import electroblob.wizardry.event.SpellCastEvent;
-import electroblob.wizardry.event.ArtefactCheckEvent;
 import electroblob.wizardry.item.ItemWand;
 import electroblob.wizardry.item.IManaStoringItem;
 import electroblob.wizardry.item.ItemManaFlask;
@@ -54,7 +53,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
-import net.minecraftforge.fml.common.eventhandler.Event;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
@@ -73,6 +71,12 @@ public final class ManaTestFixture {
     private static final CastCancellationFixture CAST_CANCELLATION =
             new CastCancellationFixture();
     private static boolean cancellationFixtureRegistered;
+
+    public static Boolean perfectionistOverride(EntityPlayerMP player) {
+        return player.getUniqueID().equals(CAST_CANCELLATION.perfectionistOverridePlayerId)
+                ? CAST_CANCELLATION.perfectionistOverride : null;
+    }
+
     private static final ManaEventProbe MANA_EVENT_PROBE = new ManaEventProbe();
     private static boolean manaEventProbeRegistered;
     private static final Set<UUID> REGENERATION_DISABLED = new HashSet<>();
@@ -1356,21 +1360,6 @@ public final class ManaTestFixture {
         private UUID scheduledProjectileManaPlayerId;
         private int scheduledProjectileMana;
         private int scheduledProjectileManaTicks;
-
-        @SubscribeEvent(priority = EventPriority.HIGHEST)
-        public void overridePerfectionistActivation(ArtefactCheckEvent event) {
-            if (!(event.getPlayer() instanceof EntityPlayerMP)
-                    || event.getArtefact() != WizardryItems.ring_mana_return
-                    || perfectionistOverridePlayerId == null
-                    || !perfectionistOverridePlayerId.equals(event.getPlayer().getUniqueID())) {
-                return;
-            }
-            if (Boolean.TRUE.equals(perfectionistOverride)) {
-                event.setResult(Event.Result.ALLOW);
-            } else {
-                event.setCanceled(true);
-            }
-        }
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public void schedulePerfectionistOverrideAfterCast(SpellCastEvent.Pre event) {

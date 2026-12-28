@@ -1,6 +1,5 @@
 package com.mahghuuuls.jawms.internal.rules;
 
-import com.mahghuuuls.jawms.internal.integration.wizardry.WizardryCompatibility;
 import com.mahghuuuls.jawms.JustAnotherWizardryManaSystemMod;
 import com.mahghuuuls.jawms.api.ConfiguredFlaskSnapshot;
 import com.mahghuuuls.jawms.api.ManaContribution;
@@ -307,7 +306,7 @@ public final class GameplayRulesManager {
             }
             definitions.add(new SpellCostCompiler.SpellDefinition(
                     spell.getRegistryName(),
-                    WizardryCompatibility.originalCost(spell),
+                    spell.getBaseCost(),
                     spell.getTier().ordinal() + 1
             ));
         }

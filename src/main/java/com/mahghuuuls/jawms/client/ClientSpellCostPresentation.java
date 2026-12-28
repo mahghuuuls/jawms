@@ -1,6 +1,5 @@
 package com.mahghuuuls.jawms.client;
 
-import com.mahghuuuls.jawms.internal.integration.wizardry.WizardryCompatibility;
 import electroblob.wizardry.spell.Spell;
 
 import java.math.BigDecimal;
@@ -15,11 +14,11 @@ public final class ClientSpellCostPresentation {
             throw new NullPointerException("spell");
         }
         if (ClientGameplayRules.getRevision() < 0L) {
-            return WizardryCompatibility.originalCost(spell);
+            return spell.getBaseCost();
         }
         return ClientGameplayRules.getSpellCost(
                 spell.getRegistryName(),
-                WizardryCompatibility.originalCost(spell)
+                spell.getBaseCost()
         );
     }
 
